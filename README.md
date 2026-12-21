@@ -1,5 +1,7 @@
 # SpectrumSpotter
 
+Version 1.0. See [CHANGELOG.md](CHANGELOG.md).
+
 Android Studio project for connecting a phone to a handheld RF Explorer spectrum analyzer over USB OTG. The first slice can:
 
 - Detect the analyzer’s Silicon Labs CP2102 USB serial bridge
