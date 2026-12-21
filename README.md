@@ -47,7 +47,7 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 
 1. Plug the RF Explorer into the phone through the OTG cable.
 2. Accept the USB permission prompt.
-3. Tap **Connect USB**.
+3. Tap **Connect USB** and wait until the status says the analyzer is connected. Channel scan stays unavailable until a config and a sweep have arrived.
 4. Watch the live trace, change the span, then **Export CSV**.
 5. In **Frequency control**, set the center and span for channels 1 to 10. In **Measurement results**, tick the channels to include and tap **Start channel scan**. The app tunes each included channel, shows the peak amplitude for that channel, adds that peak to the rolling chart, and repeats. Tap **Stop channel scan** to end the scan. Measurement data is saved only after **Record** is started.
 

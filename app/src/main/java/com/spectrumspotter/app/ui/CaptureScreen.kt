@@ -106,7 +106,7 @@ fun CaptureScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = onStartChannelScan,
-                            enabled = state.connected && !state.scanning,
+                            enabled = state.connected && state.config != null && state.sweep != null && !state.scanning,
                         ) { Text("Start channel scan") }
                         OutlinedButton(
                             onClick = onStopChannelScan,

@@ -77,7 +77,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     private var transport: RfeTransport? = null
     private var scanJob: Job? = null
+    private var handshakeJob: Job? = null
     private var measurementRangeRequested = false
+    private var pendingSweep: ByteArray? = null
 
     fun refreshUsbSupport() {
         val device = UsbSerialTransport.findDevice(usbManager)
@@ -121,11 +123,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     fun disconnect() {
         stopChannelScan(updateStatus = false)
+        handshakeJob?.cancel()
+        handshakeJob = null
         transport?.close()
         transport = null
         parser.reset()
         recorded.clear()
         measurementRangeRequested = false
+        pendingSweep = null
         _state.update {
             it.copy(
                 connected = false,
@@ -219,6 +224,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     fun startChannelScan() {
         if (!_state.value.connected) {
             _state.update { it.copy(error = "Connect the analyzer before starting channel scan.") }
+            return
+        }
+        if (_state.value.config == null || _state.value.sweep == null) {
+            _state.update { it.copy(error = "Wait until the analyzer returns a config and a sweep.") }
             return
         }
         if (_state.value.scanning) return
@@ -342,16 +351,24 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun applyTune(tune: ChannelTune): Boolean {
-        sendNow(RfeCommands.analyzerConfig(tune.startMhz, tune.stopMhz))
-        sendNow(RfeCommands.requestConfig())
-        val configDeadline = System.currentTimeMillis() + 8_000
-        while (System.currentTimeMillis() < configDeadline) {
-            val config = _state.value.config
-            if (config != null && ChannelPlan.matchesSpan(config, tune)) break
-            delay(40)
+        var matched = false
+        for (attempt in 1..3) {
+            DebugLog.log("Tune attempt $attempt: %.3f-%.3f MHz".format(tune.startMhz, tune.stopMhz))
+            sendNow(RfeCommands.analyzerConfig(tune.startMhz, tune.stopMhz))
+            sendNow(RfeCommands.requestConfig())
+            val configDeadline = System.currentTimeMillis() + 3_000
+            while (System.currentTimeMillis() < configDeadline) {
+                val config = _state.value.config
+                if (config != null && ChannelPlan.matchesSpan(config, tune)) {
+                    matched = true
+                    break
+                }
+                delay(40)
+            }
+            if (matched) break
         }
         val config = _state.value.config
-        if (config == null || !ChannelPlan.matchesSpan(config, tune)) return false
+        if (!matched || config == null || !ChannelPlan.matchesSpan(config, tune)) return false
         val matchedAt = System.currentTimeMillis()
         val sweepDeadline = matchedAt + 8_000
         while (System.currentTimeMillis() < sweepDeadline) {
@@ -414,20 +431,15 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     },
                 )
                 DebugLog.log("Transport open: ${next.label}, demo=$demo")
-                send(RfeCommands.requestSerial())
-                send(RfeCommands.requestConfig())
                 _state.update {
                     it.copy(
                         connected = true,
                         connecting = false,
                         deviceLabel = next.label,
-                        status = if (demo) {
-                            "Demo mode is running. Traces are simulated."
-                        } else {
-                            "Connected to ${next.label}."
-                        },
+                        status = "Waiting for analyzer config and sweeps.",
                     )
                 }
+                startHandshake(demo)
             } catch (error: Exception) {
                 DebugLog.log("Transport open failed: ${error.message}")
                 next.close()
@@ -469,6 +481,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         )
                     }
                     applyMeasurementRange(message.config)
+                    pendingSweep?.let { held ->
+                        pendingSweep = null
+                        applySweep(held)
+                    }
                 }
                 is RfeMessage.Identity -> {
                     DebugLog.log("Identity ${message.identity.mainModelName} firmware ${message.identity.firmware}")
@@ -487,7 +503,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private fun applySweep(samples: ByteArray) {
         val config = _state.value.config
         if (config == null) {
-            DebugLog.log("Sweep dropped: ${samples.size} points arrived before analyzer config")
+            pendingSweep = samples
+            DebugLog.log("Sweep held: ${samples.size} points arrived before analyzer config")
             return
         }
         val amplitudes = FloatArray(samples.size) { index -> amplitudeByteToDbm(samples[index]) }
@@ -542,12 +559,60 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         send(RfeCommands.requestConfig())
     }
 
+    private fun startHandshake(demo: Boolean) {
+        handshakeJob?.cancel()
+        handshakeJob = viewModelScope.launch {
+            delay(300)
+            DebugLog.log("Handshake: request serial")
+            sendNow(RfeCommands.requestSerial())
+            waitUntil(4_000) { _state.value.serialNumber != null }
+            delay(250)
+            var attempt = 0
+            while (isActive && transport != null && attempt < 6) {
+                if (_state.value.config != null && _state.value.sweep != null) break
+                attempt += 1
+                DebugLog.log("Handshake: config request $attempt")
+                sendNow(RfeCommands.requestConfig())
+                if (waitUntil(3_000) { _state.value.config != null && _state.value.sweep != null }) break
+                delay(250)
+            }
+            if (_state.value.config != null && _state.value.sweep != null) {
+                DebugLog.log("Handshake: config and sweep received")
+                _state.update {
+                    it.copy(
+                        error = null,
+                        status = if (demo) {
+                            "Demo mode is running. Traces are simulated."
+                        } else {
+                            "Connected to ${it.deviceLabel ?: "RF Explorer"}."
+                        },
+                    )
+                }
+            } else {
+                DebugLog.log("Handshake: no config or sweep after retries")
+                _state.update {
+                    it.copy(error = "Analyzer connected, but no config or sweep arrived. Check that Hold is off, then reconnect.")
+                }
+            }
+        }
+    }
+
+    private suspend fun waitUntil(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return true
+            delay(40)
+        }
+        return condition()
+    }
+
     private suspend fun sendNow(command: ByteArray) {
         val current = transport ?: return
         withContext(Dispatchers.IO) {
             writeMutex.withLock {
                 try {
                     current.write(command)
+                    delay(COMMAND_GAP_MS)
                 } catch (error: Exception) {
                     DebugLog.log("USB write failed: ${error.message}")
                     _state.update { it.copy(error = error.message ?: "USB write failed") }
@@ -591,7 +656,12 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         scanJob?.cancel()
+        handshakeJob?.cancel()
         transport?.close()
         super.onCleared()
+    }
+
+    companion object {
+        private const val COMMAND_GAP_MS = 200L
     }
 }
