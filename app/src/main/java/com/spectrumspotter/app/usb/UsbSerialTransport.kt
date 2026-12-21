@@ -4,6 +4,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
+import com.spectrumspotter.app.debug.DebugLog
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -19,6 +20,9 @@ class UsbSerialTransport(
     private var reader: Thread? = null
 
     override fun open(onBytes: (ByteArray) -> Unit, onClosed: (String?) -> Unit) {
+        DebugLog.log(
+            "USB open ${device.deviceName} vid=%04X pid=%04X".format(device.vendorId, device.productId),
+        )
         val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
             ?: throw IOException("No USB serial driver found for this device")
         val connection = usbManager.openDevice(device)
@@ -28,6 +32,7 @@ class UsbSerialTransport(
         serialPort.setParameters(BAUD_RATE, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
         serialPort.dtr = true
         serialPort.rts = true
+        DebugLog.log("USB serial open at $BAUD_RATE baud, ports=${driver.ports.size}")
         port = serialPort
         running.set(true)
         reader = Thread({
@@ -36,12 +41,15 @@ class UsbSerialTransport(
                 while (running.get()) {
                     val read = serialPort.read(buffer, READ_TIMEOUT_MS)
                     if (read > 0) {
-                        onBytes(buffer.copyOf(read))
+                        val chunk = buffer.copyOf(read)
+                        DebugLog.log("USB rx ${DebugLog.hex(chunk)}")
+                        onBytes(chunk)
                     }
                 }
                 onClosed(null)
             } catch (error: Exception) {
                 if (running.get()) {
+                    DebugLog.log("USB read failed: ${error.message}")
                     onClosed(error.message ?: "USB read failed")
                 } else {
                     onClosed(null)
@@ -52,10 +60,12 @@ class UsbSerialTransport(
 
     override fun write(data: ByteArray) {
         val serialPort = port ?: throw IOException("USB serial port is not open")
+        DebugLog.log("USB tx ${DebugLog.commandText(data)}")
         serialPort.write(data, WRITE_TIMEOUT_MS)
     }
 
     override fun close() {
+        DebugLog.log("USB close")
         running.set(false)
         try {
             port?.close()

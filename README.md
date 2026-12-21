@@ -16,6 +16,7 @@ Android Studio project for connecting a phone to a handheld RF Explorer spectrum
 - Run channel scan, which measures each included channel in turn and repeats until stopped
 - Show the peak amplitude measured for each channel. Measurements use marker Peak and a range of -110 to -30 dBm
 - Plot each scan peak on a rolling chart, with the newest measurement at the right edge
+- Keep a debug log on the phone, shown at the bottom of the screen and saved as `spectrumspotter-debug.log`
 - Record sweeps and export CSV
 - Run a demo analyzer when no hardware is attached
 
@@ -51,6 +52,8 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 5. In **Frequency control**, set the center and span for channels 1 to 10. In **Measurement results**, tick the channels to include and tap **Start channel scan**. The app tunes each included channel, shows the peak amplitude for that channel, adds that peak to the rolling chart, and repeats. Tap **Stop channel scan** to end the scan. Measurement data is saved only after **Record** is started.
 
 If you only want to inspect the screens, tap **Demo mode**. Demo traces are simulated and labelled as such.
+
+The **Debug log** at the bottom of the screen records USB connection, analyzer messages, and sweeps. The same log is saved on the phone as `spectrumspotter-debug.log` in the app files folder. After a hardware test, connect the phone to the PC with the USB debugging cable so that log can be copied.
 
 ## Protocol
 

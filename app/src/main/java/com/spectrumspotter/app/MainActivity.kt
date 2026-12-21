@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spectrumspotter.app.capture.CsvExporter
+import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.ui.CaptureScreen
 import com.spectrumspotter.app.ui.theme.SpectrumSpotterTheme
 import com.spectrumspotter.app.usb.UsbSerialTransport
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DebugLog.init(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         registerUsbReceiver()
         viewModel.refreshUsbSupport()
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SpectrumSpotterTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
+                val debugLines by DebugLog.lines.collectAsStateWithLifecycle()
                 val exportLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("text/csv"),
                 ) { uri ->
@@ -65,6 +68,8 @@ class MainActivity : ComponentActivity() {
 
                 CaptureScreen(
                     state = state,
+                    debugLines = debugLines,
+                    debugLogPath = DebugLog.file()?.absolutePath,
                     onConnectUsb = { requestUsbPermissionThenConnect() },
                     onConnectDemo = viewModel::connectDemo,
                     onDisconnect = viewModel::disconnect,

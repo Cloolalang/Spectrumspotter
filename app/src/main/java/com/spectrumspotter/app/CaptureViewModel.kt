@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spectrumspotter.app.capture.CsvExporter
+import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.protocol.AnalyzerConfig
 import com.spectrumspotter.app.protocol.ChannelPlan
 import com.spectrumspotter.app.protocol.ChannelTune
@@ -96,10 +97,18 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     fun connectUsb() {
         val device = UsbSerialTransport.findDevice(usbManager)
         if (device == null) {
+            DebugLog.log("Connect USB: no RF Explorer serial device found")
             _state.update { it.copy(error = "No CP2102 / RF Explorer USB device is attached.") }
             return
         }
+        DebugLog.log(
+            "Connect USB: found ${device.deviceName} vid=%04X pid=%04X permission=${usbManager.hasPermission(device)}".format(
+                device.vendorId,
+                device.productId,
+            ),
+        )
         if (!usbManager.hasPermission(device)) {
+            DebugLog.log("Connect USB: permission missing")
             _state.update { it.copy(error = "USB permission is required before the analyzer can be opened.") }
             return
         }
@@ -404,6 +413,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         }
                     },
                 )
+                DebugLog.log("Transport open: ${next.label}, demo=$demo")
                 send(RfeCommands.requestSerial())
                 send(RfeCommands.requestConfig())
                 _state.update {
@@ -419,6 +429,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     )
                 }
             } catch (error: Exception) {
+                DebugLog.log("Transport open failed: ${error.message}")
                 next.close()
                 transport = null
                 _state.update {
@@ -435,9 +446,21 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     private fun handleBytes(bytes: ByteArray) {
         val messages = synchronized(parser) { parser.append(bytes) }
+        if (messages.isEmpty()) {
+            DebugLog.log("Parser held ${bytes.size} bytes with no complete message yet")
+        }
         messages.forEach { message ->
             when (message) {
                 is RfeMessage.Config -> {
+                    DebugLog.log(
+                        "Config %.3f-%.3f MHz top=%d bottom=%d points=%d".format(
+                            message.config.startMhz,
+                            message.config.stopMhz,
+                            message.config.amplitudeTopDbm,
+                            message.config.amplitudeBottomDbm,
+                            message.config.sweepPoints,
+                        ),
+                    )
                     _state.update {
                         it.copy(
                             config = message.config,
@@ -447,16 +470,26 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     }
                     applyMeasurementRange(message.config)
                 }
-                is RfeMessage.Identity -> _state.update { it.copy(identity = message.identity) }
-                is RfeMessage.SerialNumber -> _state.update { it.copy(serialNumber = message.serial) }
+                is RfeMessage.Identity -> {
+                    DebugLog.log("Identity ${message.identity.mainModelName} firmware ${message.identity.firmware}")
+                    _state.update { it.copy(identity = message.identity) }
+                }
+                is RfeMessage.SerialNumber -> {
+                    DebugLog.log("Serial ${message.serial}")
+                    _state.update { it.copy(serialNumber = message.serial) }
+                }
                 is RfeMessage.Sweep -> applySweep(message.samples)
-                is RfeMessage.Text -> Unit
+                is RfeMessage.Text -> DebugLog.log("Analyzer text: ${message.line}")
             }
         }
     }
 
     private fun applySweep(samples: ByteArray) {
-        val config = _state.value.config ?: return
+        val config = _state.value.config
+        if (config == null) {
+            DebugLog.log("Sweep dropped: ${samples.size} points arrived before analyzer config")
+            return
+        }
         val amplitudes = FloatArray(samples.size) { index -> amplitudeByteToDbm(samples[index]) }
         val sweep = SweepTrace(
             startMhz = config.startMhz,
@@ -481,6 +514,13 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 recordedSweeps = recorded.size,
             )
         }
+        val peakIndex = sweep.peakIndex()
+        DebugLog.log(
+            "Sweep ${samples.size} points, peak %.3f MHz %.1f dBm".format(
+                sweep.frequencyMhz(peakIndex),
+                sweep.amplitudesDbm[peakIndex],
+            ),
+        )
     }
 
     private fun send(command: ByteArray) {
@@ -509,6 +549,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 try {
                     current.write(command)
                 } catch (error: Exception) {
+                    DebugLog.log("USB write failed: ${error.message}")
                     _state.update { it.copy(error = error.message ?: "USB write failed") }
                 }
             }
