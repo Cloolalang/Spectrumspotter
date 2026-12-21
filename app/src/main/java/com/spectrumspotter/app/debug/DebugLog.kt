@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.update
 
 object DebugLog {
     const val FILE_NAME = "spectrumspotter-debug.log"
+    const val ENABLED = false
     private const val TAG = "SpectrumSpotter"
     private const val MAX_FILE_BYTES = 512 * 1024
     private const val MAX_VISIBLE_LINES = 40
@@ -24,6 +25,7 @@ object DebugLog {
     val lines: StateFlow<List<String>> = _lines
 
     fun init(context: Context) {
+        if (!ENABLED) return
         synchronized(lock) {
             if (logFile != null) return
             val directory = context.getExternalFilesDir(null) ?: context.filesDir
@@ -35,6 +37,7 @@ object DebugLog {
     fun file(): File? = logFile
 
     fun log(message: String) {
+        if (!ENABLED) return
         val line = "${timeFormat.format(Date())}  $message"
         Log.i(TAG, message)
         synchronized(lock) {

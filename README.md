@@ -53,8 +53,6 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 
 If you only want to inspect the screens, tap **Demo mode**. Demo traces are simulated and labelled as such.
 
-The **Debug log** at the bottom of the screen records USB connection, analyzer messages, and sweeps. The same log is saved on the phone as `spectrumspotter-debug.log` in the app files folder. After a hardware test, connect the phone to the PC with the USB debugging cable so that log can be copied.
-
 ## Protocol
 
 The app speaks the published RF Explorer UART API:

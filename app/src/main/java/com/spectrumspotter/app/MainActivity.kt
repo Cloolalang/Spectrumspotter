@@ -53,7 +53,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             SpectrumSpotterTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                val debugLines by DebugLog.lines.collectAsStateWithLifecycle()
                 val exportLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.CreateDocument("text/csv"),
                 ) { uri ->
@@ -68,8 +67,6 @@ class MainActivity : ComponentActivity() {
 
                 CaptureScreen(
                     state = state,
-                    debugLines = debugLines,
-                    debugLogPath = DebugLog.file()?.absolutePath,
                     onConnectUsb = { requestUsbPermissionThenConnect() },
                     onConnectDemo = viewModel::connectDemo,
                     onDisconnect = viewModel::disconnect,

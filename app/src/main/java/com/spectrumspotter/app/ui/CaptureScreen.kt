@@ -35,8 +35,6 @@ import com.spectrumspotter.app.CaptureUiState
 @Composable
 fun CaptureScreen(
     state: CaptureUiState,
-    debugLines: List<String> = emptyList(),
-    debugLogPath: String? = null,
     onConnectUsb: () -> Unit,
     onConnectDemo: () -> Unit,
     onDisconnect: () -> Unit,
@@ -241,28 +239,6 @@ fun CaptureScreen(
                         }
                         Button(onClick = onExport, enabled = state.recordedSweeps > 0) {
                             Text("Export CSV")
-                        }
-                    }
-                }
-            }
-
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Debug log", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "This log stays on the phone. After testing, unplug the RF Explorer and connect the phone USB cable so the log can be copied.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        debugLogPath ?: "Log file is not ready yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    if (debugLines.isEmpty()) {
-                        Text("No log lines yet.", style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        debugLines.forEach { line ->
-                            Text(line, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                         }
                     }
                 }
