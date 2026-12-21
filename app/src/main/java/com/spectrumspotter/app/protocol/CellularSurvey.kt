@@ -82,13 +82,33 @@ data class SurveyChannel(
 object CellularSurvey {
     const val CONFIG_NAME = "Cellular Survey"
     const val MAX_SCANNED_PER_BAND = 10
+    const val DEFAULTS_REVISION = 2
 
     fun defaultChannels(): List<SurveyChannel> = listOf(
         SurveyChannel("l800-6175", CellularBand.L800, "H3G L800", "6175", CellularOperator.H3G, "5"),
         SurveyChannel("l800-6225", CellularBand.L800, "EE L800", "6225", CellularOperator.EE, "5"),
         SurveyChannel("l800-6300", CellularBand.L800, "Vodafone L800", "6300", CellularOperator.VF, "10"),
         SurveyChannel("l800-6400", CellularBand.L800, "VMO2 L800", "6400", CellularOperator.VMO2, "10"),
+        SurveyChannel("l2100-223", CellularBand.L2100, "Vodafone L2100", "223", CellularOperator.VF, "10"),
+        SurveyChannel("l2100-347", CellularBand.L2100, "VMO2 L2100", "347", CellularOperator.VMO2, "10"),
+        SurveyChannel("l2100-76", CellularBand.L2100, "H3G L2100", "76", CellularOperator.H3G, "15"),
+        SurveyChannel("l2100-497", CellularBand.L2100, "EE L2100", "497", CellularOperator.EE, "20"),
+        SurveyChannel("l1800-1226", CellularBand.L1800, "VMO2 L1800", "1226", CellularOperator.VMO2, "5"),
+        SurveyChannel("l1800-1617", CellularBand.L1800, "EE L1800 1617", "1617", CellularOperator.EE, "20"),
+        SurveyChannel("l1800-1815", CellularBand.L1800, "EE L1800 1815", "1815", CellularOperator.EE, "20"),
+        SurveyChannel("l1800-1363", CellularBand.L1800, "H3G L1800", "1363", CellularOperator.H3G, "20"),
+        SurveyChannel("l2600-2850", CellularBand.L2600, "Vodafone L2600", "2850", CellularOperator.VF, "20"),
+        SurveyChannel("l2600-3350", CellularBand.L2600, "EE L2600 3350", "3350", CellularOperator.EE, "20"),
+        SurveyChannel("l2600-3179", CellularBand.L2600, "EE L2600 3179", "3179", CellularOperator.EE, "15"),
+        SurveyChannel("l2300-39250", CellularBand.L2300, "VMO2 L2300 39250", "39250", CellularOperator.VMO2, "20"),
+        SurveyChannel("l2300-39448", CellularBand.L2300, "VMO2 L2300 39448", "39448", CellularOperator.VMO2, "20"),
     )
+
+    fun withMissingDefaults(saved: List<SurveyChannel>): List<SurveyChannel> {
+        val present = saved.map { it.band to it.earfcnText.trim() }.toSet()
+        val missing = defaultChannels().filter { (it.band to it.earfcnText) !in present }
+        return saved + missing
+    }
 
     fun includedChannels(channels: List<SurveyChannel>): List<SurveyChannel> =
         channels.filter { it.included }

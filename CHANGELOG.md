@@ -4,6 +4,10 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+### Added
+
+- Cellular Survey defaults now include the UK downlink carriers for L2100, L1800, L2600, and L2300, alongside the existing L800 channels
+
 ### Fixed
 
 - Band and operator chart colours stay with each carrier as scan samples arrive

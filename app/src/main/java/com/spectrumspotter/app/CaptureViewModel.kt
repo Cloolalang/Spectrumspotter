@@ -744,8 +744,19 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         return if (ScanTiming.parseSeconds(saved) != null) saved else ScanTiming.BASELINE_TEXT
     }
 
-    private fun loadSurveyChannels(): List<SurveyChannel> =
-        CellularSurvey.decode(prefs.getString("cellular_survey", null)) ?: CellularSurvey.defaultChannels()
+    private fun loadSurveyChannels(): List<SurveyChannel> {
+        val saved = CellularSurvey.decode(prefs.getString("cellular_survey", null))
+        val revision = prefs.getInt("cellular_survey_defaults", 0)
+        if (saved == null) {
+            prefs.edit().putInt("cellular_survey_defaults", CellularSurvey.DEFAULTS_REVISION).apply()
+            return CellularSurvey.defaultChannels()
+        }
+        if (revision >= CellularSurvey.DEFAULTS_REVISION) return saved
+        val merged = CellularSurvey.withMissingDefaults(saved)
+        saveSurveyChannels(merged)
+        prefs.edit().putInt("cellular_survey_defaults", CellularSurvey.DEFAULTS_REVISION).apply()
+        return merged
+    }
 
     private fun saveSurveyChannels(channels: List<SurveyChannel>) {
         prefs.edit().putString("cellular_survey", CellularSurvey.encode(channels)).apply()

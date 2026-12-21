@@ -31,4 +31,34 @@ class CellularSurveyTest {
         assertEquals(CellularSurvey.defaultChannels().map { it.earfcnText }, loaded!!.map { it.earfcnText })
         assertEquals("Vodafone L800", loaded[2].name)
     }
+
+    @Test
+    fun convertsTheUkDownlinkDefaults() {
+        assertEquals(2132.3, CellularBand.L2100.downlinkMhz(223)!!, 0.001)
+        assertEquals(2144.7, CellularBand.L2100.downlinkMhz(347)!!, 0.001)
+        assertEquals(2117.6, CellularBand.L2100.downlinkMhz(76)!!, 0.001)
+        assertEquals(2159.7, CellularBand.L2100.downlinkMhz(497)!!, 0.001)
+        assertEquals(1807.6, CellularBand.L1800.downlinkMhz(1226)!!, 0.001)
+        assertEquals(1846.7, CellularBand.L1800.downlinkMhz(1617)!!, 0.001)
+        assertEquals(1866.5, CellularBand.L1800.downlinkMhz(1815)!!, 0.001)
+        assertEquals(1821.3, CellularBand.L1800.downlinkMhz(1363)!!, 0.001)
+        assertEquals(2630.0, CellularBand.L2600.downlinkMhz(2850)!!, 0.001)
+        assertEquals(2680.0, CellularBand.L2600.downlinkMhz(3350)!!, 0.001)
+        assertEquals(2662.9, CellularBand.L2600.downlinkMhz(3179)!!, 0.001)
+        assertEquals(2360.0, CellularBand.L2300.downlinkMhz(39250)!!, 0.001)
+        assertEquals(2379.8, CellularBand.L2300.downlinkMhz(39448)!!, 0.001)
+    }
+
+    @Test
+    fun addsMissingUkDefaultsWithoutDuplicatingASavedEarfcn() {
+        val saved = listOf(
+            CellularSurvey.defaultChannels().first(),
+            SurveyChannel("custom-223", CellularBand.L2100, "Site L2100", "223", CellularOperator.VF, "10"),
+        )
+        val merged = CellularSurvey.withMissingDefaults(saved)
+        assertEquals(saved, merged.take(2))
+        assertEquals(1, merged.count { it.band == CellularBand.L2100 && it.earfcnText == "223" })
+        assertEquals(CellularSurvey.defaultChannels().size, merged.size)
+        assertEquals("39448", merged.last().earfcnText)
+    }
 }
