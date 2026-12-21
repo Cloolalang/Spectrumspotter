@@ -42,6 +42,8 @@ class ChannelPlanTest {
     fun defaultPlanHasTenChannels() {
         assertEquals(10, ChannelPlan.defaultChannels().size)
         assertEquals(1, ChannelPlan.defaultChannels().first().number)
+        assertEquals("806.00", ChannelPlan.defaultChannels().first().centerMhzText)
+        assertEquals("10", ChannelPlan.defaultChannels().first().spanMhzText)
         assertEquals(10, ChannelPlan.defaultChannels().last().number)
         assertTrue(ChannelPlan.defaultChannels().all { it.included })
     }

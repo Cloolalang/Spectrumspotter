@@ -11,7 +11,7 @@ Android Studio project for connecting a phone to a handheld RF Explorer spectrum
 - Read model, firmware, serial number, and current span
 - Plot live sweeps and a max-hold trace
 - Change start/stop frequency, hold or resume dumps
-- Set center frequency and span for 10 channels
+- Set center frequency and span for 10 channels. Channel 1 starts at 806.00 MHz with a 10 MHz span
 - Tick each channel to include or exclude it from channel scan
 - Run channel scan, which measures each included channel in turn and repeats until stopped
 - Show the peak amplitude measured for each channel
