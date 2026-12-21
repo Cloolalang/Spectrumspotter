@@ -47,6 +47,8 @@ class CellularSurveyTest {
         assertEquals(2662.9, CellularBand.L2600.downlinkMhz(3179)!!, 0.001)
         assertEquals(2360.0, CellularBand.L2300.downlinkMhz(39250)!!, 0.001)
         assertEquals(2379.8, CellularBand.L2300.downlinkMhz(39448)!!, 0.001)
+        assertEquals(930.1, CellularBand.L900.downlinkMhz(3501)!!, 0.001)
+        assertEquals(952.5, CellularBand.L900.downlinkMhz(3725)!!, 0.001)
     }
 
     @Test

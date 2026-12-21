@@ -7,6 +7,7 @@ All notable changes to SpectrumSpotter are recorded here.
 ### Added
 
 - Cellular Survey defaults now include the UK downlink carriers for L2100, L1800, L2600, and L2300, alongside the existing L800 channels
+- Cellular Survey defaults also include Vodafone L900 EARFCN 3501 and VMO2 L900 EARFCN 3725
 - Version number shown at the top of the screen. This build is v1.1
 - Donor antenna test page. Capture A and B on one channel, then compare carrier flatness and level while aiming a repeater donor antenna. Channel scan and the donor capture cannot run together.
 

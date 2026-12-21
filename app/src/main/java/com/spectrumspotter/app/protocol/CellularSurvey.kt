@@ -82,13 +82,15 @@ data class SurveyChannel(
 object CellularSurvey {
     const val CONFIG_NAME = "Cellular Survey"
     const val MAX_SCANNED_PER_BAND = 10
-    const val DEFAULTS_REVISION = 2
+    const val DEFAULTS_REVISION = 3
 
     fun defaultChannels(): List<SurveyChannel> = listOf(
         SurveyChannel("l800-6175", CellularBand.L800, "H3G L800", "6175", CellularOperator.H3G, "5"),
         SurveyChannel("l800-6225", CellularBand.L800, "EE L800", "6225", CellularOperator.EE, "5"),
         SurveyChannel("l800-6300", CellularBand.L800, "Vodafone L800", "6300", CellularOperator.VF, "10"),
         SurveyChannel("l800-6400", CellularBand.L800, "VMO2 L800", "6400", CellularOperator.VMO2, "10"),
+        SurveyChannel("l900-3501", CellularBand.L900, "Vodafone L900", "3501", CellularOperator.VF, "10"),
+        SurveyChannel("l900-3725", CellularBand.L900, "VMO2 L900", "3725", CellularOperator.VMO2, "10"),
         SurveyChannel("l2100-223", CellularBand.L2100, "Vodafone L2100", "223", CellularOperator.VF, "10"),
         SurveyChannel("l2100-347", CellularBand.L2100, "VMO2 L2100", "347", CellularOperator.VMO2, "10"),
         SurveyChannel("l2100-76", CellularBand.L2100, "H3G L2100", "76", CellularOperator.H3G, "15"),
