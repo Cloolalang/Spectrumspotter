@@ -44,6 +44,8 @@ class ChannelPlanTest {
         assertEquals(1, ChannelPlan.defaultChannels().first().number)
         assertEquals("806.00", ChannelPlan.defaultChannels().first().centerMhzText)
         assertEquals("10", ChannelPlan.defaultChannels().first().spanMhzText)
+        assertEquals("816.00", ChannelPlan.defaultChannels()[1].centerMhzText)
+        assertEquals("10", ChannelPlan.defaultChannels()[1].spanMhzText)
         assertEquals(10, ChannelPlan.defaultChannels().last().number)
         assertTrue(ChannelPlan.defaultChannels().all { it.included })
     }

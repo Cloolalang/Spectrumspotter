@@ -523,15 +523,17 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 included = prefs.getBoolean("included_${channel.number}", true),
             )
         }
-        val channel1 = loaded.first()
-        if (channel1.centerMhzText == "260" && channel1.spanMhzText == "20") {
-            val migrated = loaded.map { channel ->
-                if (channel.number == 1) channel.copy(centerMhzText = "806.00", spanMhzText = "10") else channel
+        val migrated = loaded.map { channel ->
+            when {
+                channel.number == 1 && channel.centerMhzText == "260" && channel.spanMhzText == "20" ->
+                    channel.copy(centerMhzText = "806.00", spanMhzText = "10")
+                channel.number == 2 && channel.centerMhzText == "330" && channel.spanMhzText == "20" ->
+                    channel.copy(centerMhzText = "816.00", spanMhzText = "10")
+                else -> channel
             }
-            saveChannels(migrated)
-            return migrated
         }
-        return loaded
+        if (migrated != loaded) saveChannels(migrated)
+        return migrated
     }
 
     private fun saveChannels(channels: List<ScanChannel>) {

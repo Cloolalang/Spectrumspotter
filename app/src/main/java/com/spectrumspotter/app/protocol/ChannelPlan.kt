@@ -25,12 +25,16 @@ object ChannelPlan {
     const val CHANNEL_COUNT = 10
 
     fun defaultChannels(): List<ScanChannel> {
-        val centers = listOf(806.0, 330.0, 400.0, 470.0, 540.0, 610.0, 680.0, 750.0, 820.0, 890.0)
+        val centers = listOf(806.0, 816.0, 400.0, 470.0, 540.0, 610.0, 680.0, 750.0, 820.0, 890.0)
         return centers.mapIndexed { index, center ->
             ScanChannel(
                 number = index + 1,
-                centerMhzText = if (index == 0) "806.00" else trimMhz(center),
-                spanMhzText = if (index == 0) "10" else "20",
+                centerMhzText = when (index) {
+                    0 -> "806.00"
+                    1 -> "816.00"
+                    else -> trimMhz(center)
+                },
+                spanMhzText = if (index <= 1) "10" else "20",
             )
         }
     }
