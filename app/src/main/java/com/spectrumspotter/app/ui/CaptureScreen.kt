@@ -17,12 +17,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +46,7 @@ fun CaptureScreen(
     onStopMhzChange: (String) -> Unit,
     onChannelCenterChange: (Int, String) -> Unit,
     onChannelSpanChange: (Int, String) -> Unit,
+    onChannelIncludedChange: (Int, Boolean) -> Unit,
     onStartChannelScan: () -> Unit,
     onStopChannelScan: () -> Unit,
 ) {
@@ -94,6 +97,25 @@ fun CaptureScreen(
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Measurement results", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Peak amplitude for each channel. Nothing is saved unless Record is on.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    state.channels.forEach { channel ->
+                        val result = when {
+                            !channel.included -> "Excluded"
+                            channel.measurementError != null -> channel.measurementError
+                            channel.peakDbm != null -> "%.1f dBm".format(channel.peakDbm)
+                            else -> "—"
+                        }
+                        MetaLine("Channel ${channel.number}", result)
+                    }
+                }
+            }
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Frequency control", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Set the center frequency and span for each of the 10 channels.",
@@ -118,10 +140,17 @@ fun CaptureScreen(
                     state.channels.forEach { channel ->
                         val active = state.scanning && state.scanChannel == channel.number
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                if (active) "Channel ${channel.number}  scanning" else "Channel ${channel.number}",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = channel.included,
+                                    onCheckedChange = { onChannelIncludedChange(channel.number, it) },
+                                    enabled = !state.scanning,
+                                )
+                                Text(
+                                    if (active) "Channel ${channel.number}  scanning" else "Channel ${channel.number}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(
                                     value = channel.centerMhzText,
@@ -142,13 +171,6 @@ fun CaptureScreen(
                                     enabled = !state.scanning,
                                 )
                             }
-                            val measurement = when {
-                                channel.measurementError != null -> channel.measurementError
-                                channel.peakMhz != null && channel.peakDbm != null ->
-                                    "Peak  %.3f MHz  %.1f dBm".format(channel.peakMhz, channel.peakDbm)
-                                else -> "No measurement yet"
-                            }
-                            Text(measurement, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -195,7 +217,7 @@ fun CaptureScreen(
                         OutlinedButton(onClick = onToggleRecording, enabled = state.connected) {
                             Text(if (state.recording) "Stop record" else "Record")
                         }
-                        Button(onClick = onExport, enabled = state.sweep != null || state.recordedSweeps > 0) {
+                        Button(onClick = onExport, enabled = state.recordedSweeps > 0) {
                             Text("Export CSV")
                         }
                     }

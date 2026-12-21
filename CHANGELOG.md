@@ -8,6 +8,8 @@ All notable changes to SpectrumSpotter are recorded here.
 
 - Frequency control panel for 10 channels, each with a center frequency and span
 - Channel scan with start and stop controls. The scan tunes each channel, records the peak frequency and level, then repeats
+- Include tick box on each channel, and a measurement results list of peak amplitude
+- Measurement data is saved only after Record is started
 
 ## 1.0 - 2026-12-21
 

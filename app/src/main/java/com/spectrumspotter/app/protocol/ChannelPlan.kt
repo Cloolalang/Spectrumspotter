@@ -15,6 +15,7 @@ data class ScanChannel(
     val number: Int,
     val centerMhzText: String,
     val spanMhzText: String,
+    val included: Boolean = true,
     val peakMhz: Double? = null,
     val peakDbm: Float? = null,
     val measurementError: String? = null,
@@ -41,7 +42,10 @@ object ChannelPlan {
         return ChannelTune(center, span)
     }
 
+    fun includedChannels(channels: List<ScanChannel>): List<ScanChannel> = channels.filter { it.included }
+
     fun validationError(channel: ScanChannel, config: AnalyzerConfig?): String? {
+        if (!channel.included) return null
         val tune = parse(channel) ?: return "Channel ${channel.number} needs a center frequency and a span greater than 0 MHz."
         if (config == null) return null
         if (tune.startMhz < config.minMhz || tune.stopMhz > config.maxMhz) {

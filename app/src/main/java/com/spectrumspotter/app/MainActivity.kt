@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onStopMhzChange = viewModel::updateStopMhz,
                     onChannelCenterChange = viewModel::updateChannelCenter,
                     onChannelSpanChange = viewModel::updateChannelSpan,
+                    onChannelIncludedChange = viewModel::updateChannelIncluded,
                     onStartChannelScan = viewModel::startChannelScan,
                     onStopChannelScan = viewModel::stopChannelScan,
                 )

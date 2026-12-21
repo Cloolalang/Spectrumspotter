@@ -43,5 +43,13 @@ class ChannelPlanTest {
         assertEquals(10, ChannelPlan.defaultChannels().size)
         assertEquals(1, ChannelPlan.defaultChannels().first().number)
         assertEquals(10, ChannelPlan.defaultChannels().last().number)
+        assertTrue(ChannelPlan.defaultChannels().all { it.included })
+    }
+
+    @Test
+    fun excludedChannelIsSkippedByValidation() {
+        val excluded = ScanChannel(3, "", "", included = false)
+        assertNull(ChannelPlan.validationError(excluded, null))
+        assertEquals(listOf(1), ChannelPlan.includedChannels(listOf(ScanChannel(1, "260", "20"), excluded)).map { it.number })
     }
 }

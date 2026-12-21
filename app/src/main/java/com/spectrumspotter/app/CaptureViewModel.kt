@@ -196,14 +196,24 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         updateChannel(number) { it.copy(spanMhzText = value, measurementError = null) }
     }
 
+    fun updateChannelIncluded(number: Int, included: Boolean) {
+        if (_state.value.scanning) return
+        updateChannel(number) { it.copy(included = included, measurementError = null) }
+    }
+
     fun startChannelScan() {
         if (!_state.value.connected) {
             _state.update { it.copy(error = "Connect the analyzer before starting channel scan.") }
             return
         }
         if (_state.value.scanning) return
+        val included = ChannelPlan.includedChannels(_state.value.channels)
+        if (included.isEmpty()) {
+            _state.update { it.copy(error = "Tick at least one channel to include in the scan.") }
+            return
+        }
         val config = _state.value.config
-        val invalid = _state.value.channels.firstNotNullOfOrNull { ChannelPlan.validationError(it, config) }
+        val invalid = included.firstNotNullOfOrNull { ChannelPlan.validationError(it, config) }
         if (invalid != null) {
             _state.update { it.copy(error = invalid) }
             return
@@ -221,13 +231,13 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         scanJob = viewModelScope.launch {
             var pass = 1
             while (isActive && _state.value.scanning) {
-                for (channel in _state.value.channels) {
+                for (channel in ChannelPlan.includedChannels(_state.value.channels)) {
                     if (!isActive || !_state.value.scanning) break
                     _state.update {
                         it.copy(
                             scanChannel = channel.number,
                             scanPass = pass,
-                            status = "Channel scan: channel ${channel.number} of ${ChannelPlan.CHANNEL_COUNT}, pass $pass.",
+                            status = "Channel scan: channel ${channel.number}, pass $pass.",
                         )
                     }
                     measureChannel(channel.number)
@@ -243,13 +253,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     fun exportCsv(uri: Uri) {
         viewModelScope.launch {
-            val sweeps = when {
-                recorded.isNotEmpty() -> recorded.toList()
-                _state.value.sweep != null -> listOf(_state.value.sweep!!)
-                else -> emptyList()
-            }
+            val sweeps = recorded.toList()
             if (sweeps.isEmpty()) {
-                _state.update { it.copy(error = "No sweep data is available to export yet.") }
+                _state.update { it.copy(error = "Start Record before saving measurement data.") }
                 return@launch
             }
             try {
@@ -482,6 +488,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             channel.copy(
                 centerMhzText = prefs.getString("center_${channel.number}", channel.centerMhzText) ?: channel.centerMhzText,
                 spanMhzText = prefs.getString("span_${channel.number}", channel.spanMhzText) ?: channel.spanMhzText,
+                included = prefs.getBoolean("included_${channel.number}", true),
             )
         }
     }
@@ -491,6 +498,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             channels.forEach { channel ->
                 putString("center_${channel.number}", channel.centerMhzText)
                 putString("span_${channel.number}", channel.spanMhzText)
+                putBoolean("included_${channel.number}", channel.included)
             }
         }.apply()
     }
