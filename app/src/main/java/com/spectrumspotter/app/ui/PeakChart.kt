@@ -50,11 +50,22 @@ fun PeakChart(
     averagePower: Boolean = false,
     title: String = if (averagePower) "Average power" else "Peak amplitude",
     labels: Map<String, String> = emptyMap(),
+    seriesOrder: List<String> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val top = RfeCommands.MEASUREMENT_TOP_DBM.toFloat()
     val bottom = RfeCommands.MEASUREMENT_BOTTOM_DBM.toFloat()
-    val series = history.map { it.channelId }.distinct()
+    val present = history.map { it.channelId }.toSet()
+    val series = if (seriesOrder.isEmpty()) {
+        history.map { it.channelId }.distinct()
+    } else {
+        seriesOrder.filter { it in present }
+    }
+    fun colorFor(channelId: String): Color {
+        val stableIndex = seriesOrder.indexOf(channelId)
+        val index = if (stableIndex >= 0) stableIndex else series.indexOf(channelId)
+        return channelColor(index.coerceAtLeast(0))
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(
@@ -105,7 +116,7 @@ fun PeakChart(
 
             history.groupBy { it.channelId }.forEach { (channel, samples) ->
                 val ordered = samples.sortedBy { it.capturedAtMillis }
-                val color = channelColor(series.indexOf(channel).coerceAtLeast(0))
+                val color = colorFor(channel)
                 if (ordered.size == 1) {
                     val sample = ordered.first()
                     drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(sample.chartDbm(averagePower))))
@@ -137,10 +148,10 @@ fun PeakChart(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                series.forEachIndexed { index, channel ->
+                series.forEach { channel ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Canvas(Modifier.size(10.dp)) {
-                            drawCircle(channelColor(index))
+                            drawCircle(colorFor(channel))
                         }
                         Text(labels[channel] ?: channel, style = MaterialTheme.typography.bodySmall)
                     }

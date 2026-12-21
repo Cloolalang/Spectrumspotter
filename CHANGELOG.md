@@ -2,6 +2,12 @@
 
 All notable changes to SpectrumSpotter are recorded here.
 
+## Unreleased
+
+### Fixed
+
+- Band and operator chart colours stay with each carrier as scan samples arrive
+
 ## 1.1 - 2026-12-21
 
 Cellular Survey release. Channels are entered as downlink EARFCNs, grouped by band, and plotted on rolling band or operator charts.

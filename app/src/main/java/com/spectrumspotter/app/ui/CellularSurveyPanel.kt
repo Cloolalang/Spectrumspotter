@@ -56,7 +56,8 @@ fun CellularSurveyCharts(
             }
             if (state.chartByOperator) {
                 CellularOperator.entries.forEach { operator ->
-                    val ids = state.channels.filter { it.operator == operator }.map { it.id }.toSet()
+                    val operatorChannels = state.channels.filter { it.operator == operator }
+                    val ids = operatorChannels.map { it.id }
                     val history = state.peakHistory.filter { it.channelId in ids }
                     if (ids.isNotEmpty()) {
                         PeakChart(
@@ -64,17 +65,19 @@ fun CellularSurveyCharts(
                             averagePower = state.chartAveragePower,
                             title = "${operator.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
                             labels = labels,
+                            seriesOrder = ids,
                         )
                     }
                 }
             } else {
                 state.channels.map { it.band }.distinct().forEach { band ->
-                    val ids = state.channels.filter { it.band == band }.map { it.id }.toSet()
+                    val ids = state.channels.filter { it.band == band }.map { it.id }
                     PeakChart(
                         history = state.peakHistory.filter { it.channelId in ids },
                         averagePower = state.chartAveragePower,
                         title = "${band.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
                         labels = labels,
+                        seriesOrder = ids,
                     )
                 }
             }
