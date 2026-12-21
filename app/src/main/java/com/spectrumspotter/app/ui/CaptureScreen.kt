@@ -72,11 +72,10 @@ fun CaptureScreen(
                     state.error?.let {
                         Text(it, color = MaterialTheme.colorScheme.error)
                     }
-                    MetaLine("USB host", if (state.usbHostSupported) "Available" else "Not reported")
-                    MetaLine("Device", state.deviceLabel ?: "None")
-                    MetaLine("Model", state.identity?.let { "${it.mainModelName} / ${it.expansionModelName}" } ?: "—")
-                    MetaLine("Firmware", state.identity?.firmware ?: "—")
-                    MetaLine("Serial", state.serialNumber ?: "—")
+                    MetaLine(
+                        "Device",
+                        state.identity?.let { "${it.mainModelName}  ${it.firmware}" } ?: (state.deviceLabel ?: "None"),
+                    )
                     MetaLine(
                         "Span",
                         state.config?.let { "%.3f – %.3f MHz".format(it.startMhz, it.stopMhz) } ?: "—",
@@ -102,6 +101,22 @@ fun CaptureScreen(
                         "Peak amplitude for each channel. Nothing is saved unless Record is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onStartChannelScan,
+                            enabled = state.connected && !state.scanning,
+                        ) { Text("Start channel scan") }
+                        OutlinedButton(
+                            onClick = onStopChannelScan,
+                            enabled = state.scanning,
+                        ) { Text("Stop channel scan") }
+                    }
+                    if (state.scanning) {
+                        Text(
+                            "Channel scan running, pass ${state.scanPass}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     state.channels.forEach { channel ->
                         val result = when {
                             !channel.included -> "Excluded"
@@ -135,22 +150,6 @@ fun CaptureScreen(
                         "Set the center frequency and span for each of the 10 channels.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onStartChannelScan,
-                            enabled = state.connected && !state.scanning,
-                        ) { Text("Start channel scan") }
-                        OutlinedButton(
-                            onClick = onStopChannelScan,
-                            enabled = state.scanning,
-                        ) { Text("Stop channel scan") }
-                    }
-                    if (state.scanning) {
-                        Text(
-                            "Channel scan running, pass ${state.scanPass}.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
                     state.channels.forEach { channel ->
                         val active = state.scanning && state.scanChannel == channel.number
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

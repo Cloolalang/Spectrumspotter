@@ -47,7 +47,7 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 2. Accept the USB permission prompt.
 3. Tap **Connect USB**.
 4. Watch the live trace, change the span, then **Export CSV**.
-5. In **Measurement results**, tick the channels to include. In **Frequency control**, set the center and span for channels 1 to 10. Tap **Start channel scan**. The app tunes each included channel, shows the peak amplitude in **Measurement results**, and repeats. Tap **Stop channel scan** to end the scan. Measurement data is saved only after **Record** is started.
+5. In **Frequency control**, set the center and span for channels 1 to 10. In **Measurement results**, tick the channels to include and tap **Start channel scan**. The app tunes each included channel, shows the peak amplitude for that channel, and repeats. Tap **Stop channel scan** to end the scan. Measurement data is saved only after **Record** is started.
 
 If you only want to inspect the screens, tap **Demo mode**. Demo traces are simulated and labelled as such.
 
