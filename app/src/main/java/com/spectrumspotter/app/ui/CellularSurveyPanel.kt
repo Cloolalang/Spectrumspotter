@@ -66,6 +66,7 @@ fun CellularSurveyCharts(
                             title = "${operator.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
                             labels = labels,
                             seriesOrder = ids,
+                            colorIndexes = operatorChannels.associate { it.id to it.band.ordinal },
                         )
                     }
                 }

@@ -7,6 +7,7 @@ All notable changes to SpectrumSpotter are recorded here.
 ### Fixed
 
 - Band and operator chart colours stay with each carrier as scan samples arrive
+- Operator charts colour each band differently, using the same rolling plot as the band charts
 
 ## 1.1 - 2026-12-21
 

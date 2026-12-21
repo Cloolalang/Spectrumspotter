@@ -51,6 +51,7 @@ fun PeakChart(
     title: String = if (averagePower) "Average power" else "Peak amplitude",
     labels: Map<String, String> = emptyMap(),
     seriesOrder: List<String> = emptyList(),
+    colorIndexes: Map<String, Int> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val top = RfeCommands.MEASUREMENT_TOP_DBM.toFloat()
@@ -62,6 +63,7 @@ fun PeakChart(
         seriesOrder.filter { it in present }
     }
     fun colorFor(channelId: String): Color {
+        colorIndexes[channelId]?.let { return channelColor(it) }
         val stableIndex = seriesOrder.indexOf(channelId)
         val index = if (stableIndex >= 0) stableIndex else series.indexOf(channelId)
         return channelColor(index.coerceAtLeast(0))
