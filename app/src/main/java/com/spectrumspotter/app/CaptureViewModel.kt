@@ -18,6 +18,7 @@ import com.spectrumspotter.app.protocol.RfeParser
 import com.spectrumspotter.app.protocol.PeakHistory
 import com.spectrumspotter.app.protocol.PeakSample
 import com.spectrumspotter.app.protocol.ScanChannel
+import com.spectrumspotter.app.protocol.ScanTiming
 import com.spectrumspotter.app.protocol.SweepTrace
 import com.spectrumspotter.app.protocol.amplitudeByteToDbm
 import com.spectrumspotter.app.usb.DemoTransport
@@ -58,6 +59,7 @@ data class CaptureUiState(
     val stopMhzText: String = "960",
     val channels: List<ScanChannel> = ChannelPlan.defaultChannels(),
     val peakHistory: List<PeakSample> = emptyList(),
+    val scanSecondsText: String = ScanTiming.BASELINE_TEXT,
 )
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
@@ -71,6 +73,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         CaptureUiState(
             usbHostSupported = application.packageManager.hasSystemFeature("android.hardware.usb.host"),
             channels = loadChannels(),
+            scanSecondsText = loadScanSeconds(),
         ),
     )
     val state: StateFlow<CaptureUiState> = _state
@@ -221,6 +224,13 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         updateChannel(number) { it.copy(included = included, measurementError = null) }
     }
 
+    fun updateScanSeconds(value: String) {
+        _state.update { it.copy(scanSecondsText = value) }
+        if (ScanTiming.parseSeconds(value) != null) {
+            prefs.edit().putString("scan_seconds", value.trim()).apply()
+        }
+    }
+
     fun startChannelScan() {
         if (!_state.value.connected) {
             _state.update { it.copy(error = "Connect the analyzer before starting channel scan.") }
@@ -240,6 +250,12 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val invalid = included.firstNotNullOfOrNull { ChannelPlan.validationError(it, config) }
         if (invalid != null) {
             _state.update { it.copy(error = invalid) }
+            return
+        }
+        if (ScanTiming.parseSeconds(_state.value.scanSecondsText) == null) {
+            _state.update {
+                it.copy(error = "Enter a scan time from ${ScanTiming.MIN_SECONDS} to ${ScanTiming.MAX_SECONDS.toInt()} seconds per channel.")
+            }
             return
         }
         _state.update {
@@ -314,40 +330,51 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun measureChannel(number: Int) {
-        val channel = _state.value.channels.first { it.number == number }
-        val tune = ChannelPlan.parse(channel)
-        if (tune == null) {
-            updateChannel(number) { it.copy(measurementError = "Channel $number has an invalid center or span.") }
-            return
+        val startedAt = System.currentTimeMillis()
+        try {
+            val channel = _state.value.channels.first { it.number == number }
+            val tune = ChannelPlan.parse(channel)
+            if (tune == null) {
+                updateChannel(number) { it.copy(measurementError = "Channel $number has an invalid center or span.") }
+                return
+            }
+            _state.update { it.copy(maxHold = null) }
+            val tuned = applyTune(tune)
+            if (!tuned) {
+                updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
+                return
+            }
+            val sweep = _state.value.sweep
+            if (sweep == null) {
+                updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
+                return
+            }
+            val peakIndex = sweep.peakIndex()
+            val peakDbm = sweep.amplitudesDbm[peakIndex]
+            updateChannel(number) {
+                it.copy(
+                    peakMhz = sweep.frequencyMhz(peakIndex),
+                    peakDbm = peakDbm,
+                    measurementError = null,
+                )
+            }
+            _state.update { state ->
+                state.copy(
+                    peakHistory = PeakHistory.append(
+                        state.peakHistory,
+                        PeakSample(number, peakDbm, System.currentTimeMillis()),
+                    ),
+                )
+            }
+        } finally {
+            holdScanDwell(startedAt)
         }
-        _state.update { it.copy(maxHold = null) }
-        val tuned = applyTune(tune)
-        if (!tuned) {
-            updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
-            return
-        }
-        val sweep = _state.value.sweep
-        if (sweep == null) {
-            updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
-            return
-        }
-        val peakIndex = sweep.peakIndex()
-        val peakDbm = sweep.amplitudesDbm[peakIndex]
-        updateChannel(number) {
-            it.copy(
-                peakMhz = sweep.frequencyMhz(peakIndex),
-                peakDbm = peakDbm,
-                measurementError = null,
-            )
-        }
-        _state.update { state ->
-            state.copy(
-                peakHistory = PeakHistory.append(
-                    state.peakHistory,
-                    PeakSample(number, peakDbm, System.currentTimeMillis()),
-                ),
-            )
-        }
+    }
+
+    private suspend fun holdScanDwell(startedAt: Long) {
+        val seconds = ScanTiming.parseSeconds(_state.value.scanSecondsText) ?: ScanTiming.BASELINE_SECONDS
+        val remaining = ScanTiming.remainingMs(startedAt, System.currentTimeMillis(), seconds)
+        if (remaining > 0) delay(remaining)
     }
 
     private suspend fun applyTune(tune: ChannelTune): Boolean {
@@ -619,6 +646,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+    }
+
+    private fun loadScanSeconds(): String {
+        val saved = prefs.getString("scan_seconds", ScanTiming.BASELINE_TEXT) ?: ScanTiming.BASELINE_TEXT
+        return if (ScanTiming.parseSeconds(saved) != null) saved else ScanTiming.BASELINE_TEXT
     }
 
     private fun loadChannels(): List<ScanChannel> {

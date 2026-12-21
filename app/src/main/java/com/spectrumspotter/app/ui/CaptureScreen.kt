@@ -51,6 +51,7 @@ fun CaptureScreen(
     onChannelIncludedChange: (Int, Boolean) -> Unit,
     onStartChannelScan: () -> Unit,
     onStopChannelScan: () -> Unit,
+    onScanSecondsChange: (String) -> Unit,
 ) {
     Scaffold { padding ->
         Column(
@@ -101,6 +102,18 @@ fun CaptureScreen(
                     Text("Measurement results", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Marker Peak. Range -110 to -30 dBm. Peak amplitude for each channel. Nothing is saved unless Record is on.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = state.scanSecondsText,
+                        onValueChange = onScanSecondsChange,
+                        label = { Text("Scan time per channel, seconds") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Text(
+                        "Baseline 1.0 s per channel, from the PC timing of channels 1 and 2. Increase this when a channel change needs more settle time.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

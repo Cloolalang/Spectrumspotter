@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
                     onChannelIncludedChange = viewModel::updateChannelIncluded,
                     onStartChannelScan = viewModel::startChannelScan,
                     onStopChannelScan = viewModel::stopChannelScan,
+                    onScanSecondsChange = viewModel::updateScanSeconds,
                 )
             }
         }
