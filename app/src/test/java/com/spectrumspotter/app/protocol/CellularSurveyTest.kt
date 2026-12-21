@@ -63,4 +63,17 @@ class CellularSurveyTest {
         assertEquals(CellularSurvey.defaultChannels().size, merged.size)
         assertEquals("39448", merged.last().earfcnText)
     }
+
+    @Test
+    fun placesL900ImmediatelyAfterL800() {
+        val saved = listOf(
+            SurveyChannel("l800-6300", CellularBand.L800, "Vodafone L800", "6300", CellularOperator.VF, "10"),
+            SurveyChannel("l2100-223", CellularBand.L2100, "Vodafone L2100", "223", CellularOperator.VF, "10"),
+            SurveyChannel("l900-3501", CellularBand.L900, "Vodafone L900", "3501", CellularOperator.VF, "10"),
+            SurveyChannel("l900-3725", CellularBand.L900, "VMO2 L900", "3725", CellularOperator.VMO2, "10"),
+            SurveyChannel("l1800-1617", CellularBand.L1800, "EE L1800 1617", "1617", CellularOperator.EE, "20"),
+        )
+        val ordered = CellularSurvey.withL900AfterL800(saved)
+        assertEquals(listOf("6300", "3501", "3725", "223", "1617"), ordered.map { it.earfcnText })
+    }
 }

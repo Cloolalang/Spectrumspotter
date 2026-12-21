@@ -1006,7 +1006,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             return CellularSurvey.defaultChannels()
         }
         if (revision >= CellularSurvey.DEFAULTS_REVISION) return saved
-        val merged = CellularSurvey.withMissingDefaults(saved)
+        val merged = CellularSurvey.withL900AfterL800(CellularSurvey.withMissingDefaults(saved))
         saveSurveyChannels(merged)
         prefs.edit().putInt("cellular_survey_defaults", CellularSurvey.DEFAULTS_REVISION).apply()
         return merged

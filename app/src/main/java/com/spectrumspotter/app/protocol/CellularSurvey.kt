@@ -83,7 +83,7 @@ data class SurveyChannel(
 object CellularSurvey {
     const val CONFIG_NAME = "Cellular Survey"
     const val MAX_SCANNED_PER_BAND = 10
-    const val DEFAULTS_REVISION = 3
+    const val DEFAULTS_REVISION = 4
 
     fun defaultChannels(): List<SurveyChannel> = listOf(
         SurveyChannel("l800-6175", CellularBand.L800, "H3G L800", "6175", CellularOperator.H3G, "5"),
@@ -111,6 +111,15 @@ object CellularSurvey {
         val present = saved.map { it.band to it.earfcnText.trim() }.toSet()
         val missing = defaultChannels().filter { (it.band to it.earfcnText) !in present }
         return saved + missing
+    }
+
+    fun withL900AfterL800(channels: List<SurveyChannel>): List<SurveyChannel> {
+        val l900 = channels.filter { it.band == CellularBand.L900 }
+        if (l900.isEmpty()) return channels
+        val others = channels.filter { it.band != CellularBand.L900 }
+        val l800End = others.indexOfLast { it.band == CellularBand.L800 }
+        if (l800End < 0) return channels
+        return others.subList(0, l800End + 1) + l900 + others.subList(l800End + 1, others.size)
     }
 
     fun includedChannels(channels: List<SurveyChannel>): List<SurveyChannel> =

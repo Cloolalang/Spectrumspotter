@@ -8,6 +8,7 @@ All notable changes to SpectrumSpotter are recorded here.
 
 - Cellular Survey can show estimated RSRP on the rolling charts and the channel figures. It is the occupied-carrier RSSI minus the LTE bandwidth adjustment
 - Chart legends show the latest peak, average power, or estimated RSRP beside each channel name
+- L900 channels are placed immediately after L800 in a saved Cellular Survey
 
 ## 1.2 - 2026-12-21
 
