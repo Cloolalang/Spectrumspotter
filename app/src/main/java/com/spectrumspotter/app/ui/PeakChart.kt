@@ -59,7 +59,7 @@ fun PeakChart(
         )
         Text(
             if (averagePower) {
-                "Average power of every sweep point. Each scan adds a point. The right edge is now."
+                "Average power across the occupied LTE bandwidth, 90% of the channel span. Each scan adds a point. The right edge is now."
             } else {
                 "Each scan adds a point. The right edge is now."
             },

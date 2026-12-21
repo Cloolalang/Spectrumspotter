@@ -52,11 +52,23 @@ data class SweepTrace(
 
     fun averagePowerDbm(): Float {
         if (amplitudesDbm.isEmpty()) return Float.NEGATIVE_INFINITY
-        var milliwatts = 0.0
-        for (dbm in amplitudesDbm) {
-            milliwatts += Math.pow(10.0, dbm / 10.0)
+        val spanMhz = (stopMhz - startMhz).coerceAtLeast(0.0)
+        val centerMhz = (startMhz + stopMhz) / 2.0
+        val halfOccupiedMhz = spanMhz * LTE_OCCUPIED_FRACTION / 2.0
+        val occupied = amplitudesDbm.indices.filter { index ->
+            val frequency = frequencyMhz(index)
+            frequency >= centerMhz - halfOccupiedMhz && frequency <= centerMhz + halfOccupiedMhz
         }
-        return (10.0 * kotlin.math.log10(milliwatts / amplitudesDbm.size)).toFloat()
+        val points = occupied.ifEmpty { amplitudesDbm.indices.toList() }
+        var milliwatts = 0.0
+        for (index in points) {
+            milliwatts += Math.pow(10.0, amplitudesDbm[index] / 10.0)
+        }
+        return (10.0 * kotlin.math.log10(milliwatts / points.size)).toFloat()
+    }
+
+    companion object {
+        const val LTE_OCCUPIED_FRACTION = 0.90
     }
 
     override fun equals(other: Any?): Boolean {

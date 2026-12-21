@@ -100,7 +100,7 @@ fun CaptureScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Measurement results", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Range -110 to -30 dBm. Each channel keeps the sweep peak and the average power of all sweep points. Nothing is saved unless Record is on.",
+                        "Range -110 to -30 dBm. Each channel keeps the sweep peak and the average power across the occupied LTE bandwidth, 90% of the channel span. Nothing is saved unless Record is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
