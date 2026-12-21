@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spectrumspotter.app.capture.CsvExporter
 import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.ui.CaptureScreen
+import com.spectrumspotter.app.ui.DonorTestScreen
 import com.spectrumspotter.app.ui.theme.SpectrumSpotterTheme
 import com.spectrumspotter.app.usb.UsbSerialTransport
 
@@ -65,31 +66,51 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                CaptureScreen(
-                    state = state,
-                    onConnectUsb = { requestUsbPermissionThenConnect() },
-                    onConnectDemo = viewModel::connectDemo,
-                    onDisconnect = viewModel::disconnect,
-                    onApplySpan = viewModel::applySpan,
-                    onToggleHold = viewModel::toggleHold,
-                    onToggleRecording = viewModel::toggleRecording,
-                    onExport = { exportLauncher.launch(CsvExporter.fileName()) },
-                    onStartMhzChange = viewModel::updateStartMhz,
-                    onStopMhzChange = viewModel::updateStopMhz,
-                    onChannelNameChange = viewModel::updateChannelName,
-                    onChannelEarfcnChange = viewModel::updateChannelEarfcn,
-                    onChannelOperatorChange = viewModel::updateChannelOperator,
-                    onChannelSpanChange = viewModel::updateChannelSpan,
-                    onChannelIncludedChange = viewModel::updateChannelIncluded,
-                    onAddBand = viewModel::addBand,
-                    onAddEarfcns = viewModel::addEarfcns,
-                    onRemoveChannel = viewModel::removeChannel,
-                    onStartChannelScan = viewModel::startChannelScan,
-                    onStopChannelScan = viewModel::stopChannelScan,
-                    onScanSecondsChange = viewModel::updateScanSeconds,
-                    onChartAveragePowerChange = viewModel::updateChartAveragePower,
-                    onChartByOperatorChange = viewModel::updateChartByOperator,
-                )
+                if (state.page == AppPage.DONOR) {
+                    DonorTestScreen(
+                        state = state,
+                        onShowPage = viewModel::showPage,
+                        onConnectUsb = { requestUsbPermissionThenConnect() },
+                        onConnectDemo = viewModel::connectDemo,
+                        onDisconnect = viewModel::disconnect,
+                        onSelectChannel = viewModel::updateDonorChannel,
+                        onLabelChange = viewModel::updateDonorLabel,
+                        onDwellChange = viewModel::updateDonorDwell,
+                        onCapture = viewModel::captureDonor,
+                        onStopCapture = viewModel::stopDonorCapture,
+                        onStopChannelScan = viewModel::stopChannelScan,
+                        onKeepB = viewModel::keepDonorB,
+                        onClear = viewModel::clearDonorCaptures,
+                    )
+                } else {
+                    CaptureScreen(
+                        state = state,
+                        onConnectUsb = { requestUsbPermissionThenConnect() },
+                        onConnectDemo = viewModel::connectDemo,
+                        onDisconnect = viewModel::disconnect,
+                        onApplySpan = viewModel::applySpan,
+                        onToggleHold = viewModel::toggleHold,
+                        onToggleRecording = viewModel::toggleRecording,
+                        onExport = { exportLauncher.launch(CsvExporter.fileName()) },
+                        onStartMhzChange = viewModel::updateStartMhz,
+                        onStopMhzChange = viewModel::updateStopMhz,
+                        onChannelNameChange = viewModel::updateChannelName,
+                        onChannelEarfcnChange = viewModel::updateChannelEarfcn,
+                        onChannelOperatorChange = viewModel::updateChannelOperator,
+                        onChannelSpanChange = viewModel::updateChannelSpan,
+                        onChannelIncludedChange = viewModel::updateChannelIncluded,
+                        onAddBand = viewModel::addBand,
+                        onAddEarfcns = viewModel::addEarfcns,
+                        onRemoveChannel = viewModel::removeChannel,
+                        onStartChannelScan = viewModel::startChannelScan,
+                        onStopChannelScan = viewModel::stopChannelScan,
+                        onScanSecondsChange = viewModel::updateScanSeconds,
+                        onChartAveragePowerChange = viewModel::updateChartAveragePower,
+                        onChartByOperatorChange = viewModel::updateChartByOperator,
+                        onShowPage = viewModel::showPage,
+                        onStopDonor = viewModel::stopDonorCapture,
+                    )
+                }
             }
         }
     }

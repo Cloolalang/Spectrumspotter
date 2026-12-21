@@ -106,6 +106,9 @@ class DemoTransport : RfeTransport {
         for (i in 0 until points) {
             val freq = startMhz + span * i / (points - 1)
             var dbm = -102.0 + Random.nextDouble(-1.8, 1.8)
+            if (span <= 40.0) {
+                dbm += 7.0 * sin((freq - startMhz) / span * Math.PI * 3.0)
+            }
             dbm = maxOf(dbm, peak(freq, 433.92, 18.0, 0.35))
             dbm = maxOf(dbm, peak(freq, 868.3, 22.0, 0.28))
             dbm = maxOf(dbm, peak(freq, 915.0, 14.0 + 4.0 * sin(tick / 8.0), 0.40))

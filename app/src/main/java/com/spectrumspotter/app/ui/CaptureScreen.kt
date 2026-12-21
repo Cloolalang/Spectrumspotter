@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.spectrumspotter.app.AppPage
 import com.spectrumspotter.app.BuildConfig
 import com.spectrumspotter.app.CaptureUiState
 import com.spectrumspotter.app.protocol.CellularBand
@@ -61,6 +62,8 @@ fun CaptureScreen(
     onScanSecondsChange: (String) -> Unit,
     onChartAveragePowerChange: (Boolean) -> Unit,
     onChartByOperatorChange: (Boolean) -> Unit,
+    onShowPage: (AppPage) -> Unit,
+    onStopDonor: () -> Unit,
 ) {
     Scaffold { padding ->
         Column(
@@ -79,6 +82,7 @@ fun CaptureScreen(
                 Text("SpectrumSpotter", style = MaterialTheme.typography.headlineSmall)
                 Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
             }
+            PageSwitch(page = AppPage.SURVEY, onShowPage = onShowPage)
             Text(CellularSurvey.CONFIG_NAME, style = MaterialTheme.typography.titleMedium)
             Text(
                 "USB OTG control and sweep capture for handheld RF Explorer analyzers.",
@@ -133,10 +137,16 @@ fun CaptureScreen(
                         "Baseline 1.0 s per channel, from the PC timing of channels 1 and 2. Increase this when a channel change needs more settle time.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    if (state.donorCapturing != null) {
+                        Text("Donor antenna test is running.")
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (state.donorCapturing != null) {
+                            OutlinedButton(onClick = onStopDonor) { Text("Stop donor test") }
+                        }
                         Button(
                             onClick = onStartChannelScan,
-                            enabled = state.connected && state.config != null && state.sweep != null && !state.scanning,
+                            enabled = state.connected && state.config != null && state.sweep != null && !state.scanning && state.donorCapturing == null,
                         ) { Text("Start channel scan") }
                         OutlinedButton(
                             onClick = onStopChannelScan,

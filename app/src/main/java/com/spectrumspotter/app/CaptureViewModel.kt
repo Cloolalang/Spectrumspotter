@@ -15,6 +15,9 @@ import com.spectrumspotter.app.protocol.CellularSurvey
 import com.spectrumspotter.app.protocol.ChannelPlan
 import com.spectrumspotter.app.protocol.ChannelTune
 import com.spectrumspotter.app.protocol.DeviceIdentity
+import com.spectrumspotter.app.protocol.DonorCapture
+import com.spectrumspotter.app.protocol.DonorFlatness
+import com.spectrumspotter.app.protocol.DonorSlot
 import com.spectrumspotter.app.protocol.RfeCommands
 import com.spectrumspotter.app.protocol.RfeMessage
 import com.spectrumspotter.app.protocol.RfeParser
@@ -65,7 +68,17 @@ data class CaptureUiState(
     val scanSecondsText: String = ScanTiming.BASELINE_TEXT,
     val chartAveragePower: Boolean = false,
     val chartByOperator: Boolean = false,
+    val page: AppPage = AppPage.SURVEY,
+    val donorChannelId: String? = null,
+    val donorLabelText: String = "",
+    val donorDwellText: String = DonorFlatness.DEFAULT_DWELL_TEXT,
+    val donorCapturing: DonorSlot? = null,
+    val donorLive: DonorCapture? = null,
+    val donorA: DonorCapture? = null,
+    val donorB: DonorCapture? = null,
 )
+
+enum class AppPage { SURVEY, DONOR }
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
     private val usbManager = application.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -81,12 +94,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             scanSecondsText = loadScanSeconds(),
             chartAveragePower = prefs.getBoolean("chart_average_power", false),
             chartByOperator = prefs.getBoolean("chart_by_operator", false),
+            donorDwellText = loadDonorDwell(),
         ),
     )
     val state: StateFlow<CaptureUiState> = _state
 
     private var transport: RfeTransport? = null
     private var scanJob: Job? = null
+    private var donorJob: Job? = null
     private var handshakeJob: Job? = null
     private var measurementRangeRequested = false
     private var pendingSweep: ByteArray? = null
@@ -133,6 +148,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     fun disconnect() {
         stopChannelScan(updateStatus = false)
+        stopDonorCapture(updateStatus = false)
         handshakeJob?.cancel()
         handshakeJob = null
         transport?.close()
@@ -152,6 +168,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 scanning = false,
                 scanChannelId = null,
                 scanPass = 0,
+                donorCapturing = null,
+                donorLive = null,
                 recordedSweeps = 0,
                 sweep = null,
                 maxHold = null,
@@ -162,8 +180,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun applySpan() {
-        if (_state.value.scanning) {
-            _state.update { it.copy(error = "Stop channel scan before applying a manual span.") }
+        if (_state.value.scanning || _state.value.donorCapturing != null) {
+            _state.update { it.copy(error = "Stop the running test before applying a manual span.") }
             return
         }
         val start = _state.value.startMhzText.toDoubleOrNull()
@@ -178,8 +196,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleHold() {
-        if (_state.value.scanning) {
-            _state.update { it.copy(error = "Stop channel scan before holding the sweep dump.") }
+        if (_state.value.scanning || _state.value.donorCapturing != null) {
+            _state.update { it.copy(error = "Stop the running test before holding the sweep dump.") }
             return
         }
         val holding = !_state.value.holding
@@ -288,7 +306,116 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun showPage(page: AppPage) {
+        _state.update { it.copy(page = page) }
+    }
+
+    fun updateDonorChannel(id: String) {
+        if (_state.value.donorCapturing != null) return
+        _state.update { it.copy(donorChannelId = id, error = null) }
+    }
+
+    fun updateDonorLabel(value: String) {
+        _state.update { it.copy(donorLabelText = value) }
+    }
+
+    fun updateDonorDwell(value: String) {
+        _state.update { it.copy(donorDwellText = value) }
+        if (DonorFlatness.parseDwell(value) != null) {
+            prefs.edit().putString("donor_dwell", value.trim()).apply()
+        }
+    }
+
+    fun captureDonor(slot: DonorSlot) {
+        if (_state.value.donorCapturing != null) return
+        if (!_state.value.connected) {
+            _state.update { it.copy(error = "Connect the analyzer before the donor antenna test.") }
+            return
+        }
+        if (_state.value.scanning) {
+            _state.update { it.copy(error = "Stop channel scan before the donor antenna test.") }
+            return
+        }
+        if (_state.value.config == null || _state.value.sweep == null) {
+            _state.update { it.copy(error = "Wait until the analyzer returns a config and a sweep.") }
+            return
+        }
+        val dwell = DonorFlatness.parseDwell(_state.value.donorDwellText)
+        if (dwell == null) {
+            _state.update {
+                it.copy(error = "Enter a donor dwell from ${DonorFlatness.MIN_DWELL_SECONDS.toInt()} to ${DonorFlatness.MAX_DWELL_SECONDS.toInt()} seconds.")
+            }
+            return
+        }
+        val channel = selectedDonorChannel()
+        if (channel == null) {
+            _state.update { it.copy(error = "Add a Cellular Survey channel before the donor antenna test.") }
+            return
+        }
+        val blocked = CellularSurvey.validationError(channel.copy(included = true), _state.value.config)
+        if (blocked != null) {
+            _state.update { it.copy(error = blocked) }
+            return
+        }
+        val tune = channel.tune() ?: return
+        val label = _state.value.donorLabelText
+        _state.update {
+            it.copy(
+                donorCapturing = slot,
+                donorChannelId = channel.id,
+                donorLive = null,
+                error = null,
+                status = "Tuning ${channel.name} for donor capture ${slot.name}.",
+            )
+        }
+        donorJob = viewModelScope.launch {
+            try {
+                collectDonorSweeps(slot, channel, tune, dwell, label)
+            } finally {
+                if (_state.value.donorCapturing == slot) {
+                    _state.update { it.copy(donorCapturing = null, donorLive = null) }
+                }
+            }
+        }
+    }
+
+    fun stopDonorCapture() {
+        stopDonorCapture(updateStatus = true)
+    }
+
+    fun keepDonorB() {
+        val captured = _state.value.donorB
+        if (captured == null || _state.value.donorCapturing != null) return
+        _state.update {
+            it.copy(
+                donorA = captured,
+                donorB = null,
+                donorChannelId = captured.channelId,
+                donorLabelText = captured.label,
+                status = "Capture B is now the reference A.",
+                error = null,
+            )
+        }
+    }
+
+    fun clearDonorCaptures() {
+        if (_state.value.donorCapturing != null) return
+        _state.update {
+            it.copy(
+                donorA = null,
+                donorB = null,
+                donorLive = null,
+                status = "Donor captures cleared.",
+                error = null,
+            )
+        }
+    }
+
     fun startChannelScan() {
+        if (_state.value.donorCapturing != null) {
+            _state.update { it.copy(error = "Stop the donor antenna test before starting channel scan.") }
+            return
+        }
         if (!_state.value.connected) {
             _state.update { it.copy(error = "Connect the analyzer before starting channel scan.") }
             return
@@ -529,6 +656,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                         viewModelScope.launch {
                             if (transport === next) {
                                 stopChannelScan(updateStatus = false)
+                                stopDonorCapture(updateStatus = false)
                                 transport = null
                                 _state.update {
                                     it.copy(
@@ -536,6 +664,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                                         connecting = false,
                                         scanning = false,
                                         scanChannelId = null,
+                                        donorCapturing = null,
+                                        donorLive = null,
                                         status = reason ?: "Connection closed.",
                                         error = reason,
                                     )
@@ -665,7 +795,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun applyMeasurementRange(config: AnalyzerConfig) {
-        if (measurementRangeRequested || _state.value.scanning) return
+        if (measurementRangeRequested || _state.value.scanning || _state.value.donorCapturing != null) return
         if (config.amplitudeTopDbm == RfeCommands.MEASUREMENT_TOP_DBM &&
             config.amplitudeBottomDbm == RfeCommands.MEASUREMENT_BOTTOM_DBM
         ) {
@@ -739,6 +869,113 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    private suspend fun collectDonorSweeps(
+        slot: DonorSlot,
+        channel: SurveyChannel,
+        tune: ChannelTune,
+        dwellSeconds: Double,
+        label: String,
+    ) {
+        val tuned = applyTune(tune)
+        if (!tuned || _state.value.donorCapturing != slot) {
+            _state.update {
+                it.copy(
+                    donorCapturing = null,
+                    donorLive = null,
+                    error = "${channel.name} did not return a sweep.",
+                )
+            }
+            return
+        }
+        val startedAt = System.currentTimeMillis()
+        val deadline = startedAt + (dwellSeconds * 1000.0).toLong()
+        val samples = mutableListOf<FloatArray>()
+        var lastAt = 0L
+        while (System.currentTimeMillis() < deadline && _state.value.donorCapturing == slot) {
+            val sweep = _state.value.sweep
+            if (sweep != null && sweep.capturedAtMillis > lastAt && DonorFlatness.sweepMatches(sweep, tune)) {
+                lastAt = sweep.capturedAtMillis
+                samples += sweep.amplitudesDbm.copyOf()
+                val live = DonorFlatness.fromSweeps(
+                    sweeps = samples,
+                    startMhz = sweep.startMhz,
+                    stepMhz = sweep.stepMhz,
+                    channelId = channel.id,
+                    channelName = channel.name,
+                    label = label,
+                )
+                _state.update {
+                    it.copy(
+                        donorLive = live,
+                        status = "Capturing ${slot.name} on ${channel.name}, ${samples.size} sweeps.",
+                    )
+                }
+            }
+            delay(40)
+        }
+        if (_state.value.donorCapturing != slot) return
+        val finished = _state.value.sweep
+        val capture = if (finished == null) {
+            null
+        } else {
+            DonorFlatness.fromSweeps(
+                sweeps = samples,
+                startMhz = finished.startMhz,
+                stepMhz = finished.stepMhz,
+                channelId = channel.id,
+                channelName = channel.name,
+                label = label,
+            )
+        }
+        if (capture == null) {
+            _state.update {
+                it.copy(
+                    donorCapturing = null,
+                    donorLive = null,
+                    error = "${channel.name} did not return a sweep.",
+                )
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                donorCapturing = null,
+                donorLive = null,
+                donorA = if (slot == DonorSlot.A) capture else it.donorA,
+                donorB = if (slot == DonorSlot.B) capture else it.donorB,
+                status = "Capture ${slot.name} stored for ${channel.name}: flatness %.1f dB, level %.1f dBm, ${capture.sweepCount} sweeps.".format(
+                    capture.flatnessDb,
+                    capture.levelDbm,
+                ),
+                error = null,
+            )
+        }
+    }
+
+    private fun selectedDonorChannel(): SurveyChannel? {
+        val channels = _state.value.channels
+        return channels.firstOrNull { it.id == _state.value.donorChannelId } ?: channels.firstOrNull()
+    }
+
+    private fun stopDonorCapture(updateStatus: Boolean) {
+        donorJob?.cancel()
+        donorJob = null
+        if (_state.value.donorCapturing != null || _state.value.donorLive != null) {
+            _state.update {
+                it.copy(
+                    donorCapturing = null,
+                    donorLive = null,
+                    status = if (updateStatus) "Donor capture stopped." else it.status,
+                )
+            }
+        }
+    }
+
+    private fun loadDonorDwell(): String {
+        val saved = prefs.getString("donor_dwell", DonorFlatness.DEFAULT_DWELL_TEXT) ?: DonorFlatness.DEFAULT_DWELL_TEXT
+        return if (DonorFlatness.parseDwell(saved) != null) saved else DonorFlatness.DEFAULT_DWELL_TEXT
+    }
+
     private fun loadScanSeconds(): String {
         val saved = prefs.getString("scan_seconds", ScanTiming.BASELINE_TEXT) ?: ScanTiming.BASELINE_TEXT
         return if (ScanTiming.parseSeconds(saved) != null) saved else ScanTiming.BASELINE_TEXT
@@ -766,6 +1003,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     override fun onCleared() {
         scanJob?.cancel()
+        donorJob?.cancel()
         handshakeJob?.cancel()
         transport?.close()
         super.onCleared()

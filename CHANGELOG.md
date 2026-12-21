@@ -8,6 +8,7 @@ All notable changes to SpectrumSpotter are recorded here.
 
 - Cellular Survey defaults now include the UK downlink carriers for L2100, L1800, L2600, and L2300, alongside the existing L800 channels
 - Version number shown at the top of the screen. This build is v1.1
+- Donor antenna test page. Capture A and B on one channel, then compare carrier flatness and level while aiming a repeater donor antenna. Channel scan and the donor capture cannot run together.
 
 ### Fixed
 
