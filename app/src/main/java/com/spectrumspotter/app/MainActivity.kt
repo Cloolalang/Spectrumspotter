@@ -74,6 +74,10 @@ class MainActivity : ComponentActivity() {
                     onExport = { exportLauncher.launch(CsvExporter.fileName()) },
                     onStartMhzChange = viewModel::updateStartMhz,
                     onStopMhzChange = viewModel::updateStopMhz,
+                    onChannelCenterChange = viewModel::updateChannelCenter,
+                    onChannelSpanChange = viewModel::updateChannelSpan,
+                    onStartChannelScan = viewModel::startChannelScan,
+                    onStopChannelScan = viewModel::stopChannelScan,
                 )
             }
         }

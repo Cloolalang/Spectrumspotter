@@ -11,6 +11,8 @@ Android Studio project for connecting a phone to a handheld RF Explorer spectrum
 - Read model, firmware, serial number, and current span
 - Plot live sweeps and a max-hold trace
 - Change start/stop frequency, hold or resume dumps
+- Set center frequency and span for 10 channels
+- Run channel scan, which measures each channel in turn and repeats until stopped
 - Record sweeps and export CSV
 - Run a demo analyzer when no hardware is attached
 
@@ -43,6 +45,7 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 2. Accept the USB permission prompt.
 3. Tap **Connect USB**.
 4. Watch the live trace, change the span, then **Export CSV**.
+5. In **Frequency control**, set the center and span for channels 1 to 10, then tap **Start channel scan**. The app tunes each channel, stores the peak measurement, and repeats. Tap **Stop channel scan** to end the scan.
 
 If you only want to inspect the screens, tap **Demo mode**. Demo traces are simulated and labelled as such.
 

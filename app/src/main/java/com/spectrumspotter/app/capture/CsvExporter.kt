@@ -13,12 +13,14 @@ object CsvExporter {
 
     fun toCsv(sweeps: List<SweepTrace>): String {
         val builder = StringBuilder()
-        builder.append("sweep_index,captured_at_iso,frequency_mhz,amplitude_dbm\n")
+        builder.append("sweep_index,channel,captured_at_iso,frequency_mhz,amplitude_dbm\n")
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.UK)
         sweeps.forEachIndexed { sweepIndex, sweep ->
             val stamp = iso.format(Date(sweep.capturedAtMillis))
             sweep.amplitudesDbm.forEachIndexed { point, amplitude ->
                 builder.append(sweepIndex)
+                builder.append(',')
+                builder.append(sweep.channelNumber?.toString().orEmpty())
                 builder.append(',')
                 builder.append(stamp)
                 builder.append(',')

@@ -8,19 +8,25 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spectrumspotter.app.capture.CsvExporter
 import com.spectrumspotter.app.protocol.AnalyzerConfig
+import com.spectrumspotter.app.protocol.ChannelPlan
+import com.spectrumspotter.app.protocol.ChannelTune
 import com.spectrumspotter.app.protocol.DeviceIdentity
 import com.spectrumspotter.app.protocol.RfeCommands
 import com.spectrumspotter.app.protocol.RfeMessage
 import com.spectrumspotter.app.protocol.RfeParser
+import com.spectrumspotter.app.protocol.ScanChannel
 import com.spectrumspotter.app.protocol.SweepTrace
 import com.spectrumspotter.app.protocol.amplitudeByteToDbm
 import com.spectrumspotter.app.usb.DemoTransport
 import com.spectrumspotter.app.usb.RfeTransport
 import com.spectrumspotter.app.usb.UsbSerialTransport
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +39,9 @@ data class CaptureUiState(
     val demoMode: Boolean = false,
     val holding: Boolean = false,
     val recording: Boolean = false,
+    val scanning: Boolean = false,
+    val scanChannel: Int? = null,
+    val scanPass: Int = 0,
     val status: String = "Connect an RF Explorer over USB OTG, or start demo mode.",
     val error: String? = null,
     val deviceLabel: String? = null,
@@ -44,10 +53,12 @@ data class CaptureUiState(
     val recordedSweeps: Int = 0,
     val startMhzText: String = "240",
     val stopMhzText: String = "960",
+    val channels: List<ScanChannel> = ChannelPlan.defaultChannels(),
 )
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
     private val usbManager = application.getSystemService(Context.USB_SERVICE) as UsbManager
+    private val prefs = application.getSharedPreferences("channel_panel", Context.MODE_PRIVATE)
     private val parser = RfeParser()
     private val writeMutex = Mutex()
     private val recorded = mutableListOf<SweepTrace>()
@@ -55,11 +66,13 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private val _state = MutableStateFlow(
         CaptureUiState(
             usbHostSupported = application.packageManager.hasSystemFeature("android.hardware.usb.host"),
+            channels = loadChannels(),
         ),
     )
     val state: StateFlow<CaptureUiState> = _state
 
     private var transport: RfeTransport? = null
+    private var scanJob: Job? = null
 
     fun refreshUsbSupport() {
         val device = UsbSerialTransport.findDevice(usbManager)
@@ -94,6 +107,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun disconnect() {
+        stopChannelScan(updateStatus = false)
         transport?.close()
         transport = null
         parser.reset()
@@ -105,6 +119,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 demoMode = false,
                 holding = false,
                 recording = false,
+                scanning = false,
+                scanChannel = null,
+                scanPass = 0,
                 recordedSweeps = 0,
                 sweep = null,
                 maxHold = null,
@@ -115,6 +132,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun applySpan() {
+        if (_state.value.scanning) {
+            _state.update { it.copy(error = "Stop channel scan before applying a manual span.") }
+            return
+        }
         val start = _state.value.startMhzText.toDoubleOrNull()
         val stop = _state.value.stopMhzText.toDoubleOrNull()
         if (start == null || stop == null || stop <= start) {
@@ -127,6 +148,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleHold() {
+        if (_state.value.scanning) {
+            _state.update { it.copy(error = "Stop channel scan before holding the sweep dump.") }
+            return
+        }
         val holding = !_state.value.holding
         if (holding) {
             send(RfeCommands.hold())
@@ -161,6 +186,61 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(stopMhzText = value) }
     }
 
+    fun updateChannelCenter(number: Int, value: String) {
+        if (_state.value.scanning) return
+        updateChannel(number) { it.copy(centerMhzText = value, measurementError = null) }
+    }
+
+    fun updateChannelSpan(number: Int, value: String) {
+        if (_state.value.scanning) return
+        updateChannel(number) { it.copy(spanMhzText = value, measurementError = null) }
+    }
+
+    fun startChannelScan() {
+        if (!_state.value.connected) {
+            _state.update { it.copy(error = "Connect the analyzer before starting channel scan.") }
+            return
+        }
+        if (_state.value.scanning) return
+        val config = _state.value.config
+        val invalid = _state.value.channels.firstNotNullOfOrNull { ChannelPlan.validationError(it, config) }
+        if (invalid != null) {
+            _state.update { it.copy(error = invalid) }
+            return
+        }
+        _state.update {
+            it.copy(
+                scanning = true,
+                holding = false,
+                scanChannel = 1,
+                scanPass = 1,
+                error = null,
+                status = "Channel scan started.",
+            )
+        }
+        scanJob = viewModelScope.launch {
+            var pass = 1
+            while (isActive && _state.value.scanning) {
+                for (channel in _state.value.channels) {
+                    if (!isActive || !_state.value.scanning) break
+                    _state.update {
+                        it.copy(
+                            scanChannel = channel.number,
+                            scanPass = pass,
+                            status = "Channel scan: channel ${channel.number} of ${ChannelPlan.CHANNEL_COUNT}, pass $pass.",
+                        )
+                    }
+                    measureChannel(channel.number)
+                }
+                pass += 1
+            }
+        }
+    }
+
+    fun stopChannelScan() {
+        stopChannelScan(updateStatus = true)
+    }
+
     fun exportCsv(uri: Uri) {
         viewModelScope.launch {
             val sweeps = when {
@@ -189,6 +269,84 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(error = "USB permission was denied.") }
     }
 
+    private fun stopChannelScan(updateStatus: Boolean) {
+        scanJob?.cancel()
+        scanJob = null
+        if (_state.value.scanning) {
+            _state.update {
+                it.copy(
+                    scanning = false,
+                    scanChannel = null,
+                    status = if (updateStatus) "Channel scan stopped." else it.status,
+                )
+            }
+        }
+    }
+
+    private suspend fun measureChannel(number: Int) {
+        val channel = _state.value.channels.first { it.number == number }
+        val tune = ChannelPlan.parse(channel)
+        if (tune == null) {
+            updateChannel(number) { it.copy(measurementError = "Channel $number has an invalid center or span.") }
+            return
+        }
+        _state.update { it.copy(maxHold = null) }
+        val tuned = applyTune(tune)
+        if (!tuned) {
+            updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
+            return
+        }
+        val sweep = _state.value.sweep
+        if (sweep == null) {
+            updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
+            return
+        }
+        val peakIndex = sweep.peakIndex()
+        updateChannel(number) {
+            it.copy(
+                peakMhz = sweep.frequencyMhz(peakIndex),
+                peakDbm = sweep.amplitudesDbm[peakIndex],
+                measurementError = null,
+            )
+        }
+    }
+
+    private suspend fun applyTune(tune: ChannelTune): Boolean {
+        sendNow(RfeCommands.analyzerConfig(tune.startMhz, tune.stopMhz))
+        sendNow(RfeCommands.requestConfig())
+        val configDeadline = System.currentTimeMillis() + 8_000
+        while (System.currentTimeMillis() < configDeadline) {
+            val config = _state.value.config
+            if (config != null && ChannelPlan.matchesSpan(config, tune)) break
+            delay(40)
+        }
+        val config = _state.value.config
+        if (config == null || !ChannelPlan.matchesSpan(config, tune)) return false
+        val matchedAt = System.currentTimeMillis()
+        val sweepDeadline = matchedAt + 8_000
+        while (System.currentTimeMillis() < sweepDeadline) {
+            val sweep = _state.value.sweep
+            if (sweep != null &&
+                sweep.capturedAtMillis >= matchedAt &&
+                kotlin.math.abs(sweep.startMhz - config.startMhz) <= 0.05
+            ) {
+                return true
+            }
+            delay(40)
+        }
+        return false
+    }
+
+    private fun updateChannel(number: Int, transform: (ScanChannel) -> ScanChannel) {
+        _state.update { state ->
+            val channels = state.channels.map { channel ->
+                if (channel.number == number) transform(channel) else channel
+            }
+            state.copy(channels = channels)
+        }
+        saveChannels(_state.value.channels)
+    }
+
     private fun openTransport(next: RfeTransport, demo: Boolean) {
         disconnect()
         parser.reset()
@@ -208,11 +366,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     onClosed = { reason ->
                         viewModelScope.launch {
                             if (transport === next) {
+                                stopChannelScan(updateStatus = false)
                                 transport = null
                                 _state.update {
                                     it.copy(
                                         connected = false,
                                         connecting = false,
+                                        scanning = false,
+                                        scanChannel = null,
                                         status = reason ?: "Connection closed.",
                                         error = reason,
                                     )
@@ -272,7 +433,12 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private fun applySweep(samples: ByteArray) {
         val config = _state.value.config ?: return
         val amplitudes = FloatArray(samples.size) { index -> amplitudeByteToDbm(samples[index]) }
-        val sweep = SweepTrace(config.startMhz, config.stepMhz, amplitudes)
+        val sweep = SweepTrace(
+            startMhz = config.startMhz,
+            stepMhz = config.stepMhz,
+            amplitudesDbm = amplitudes,
+            channelNumber = if (_state.value.scanning) _state.value.scanChannel else null,
+        )
         val previousMax = _state.value.maxHold
         val maxHold = if (previousMax == null || previousMax.size != amplitudes.size) {
             amplitudes.copyOf()
@@ -293,8 +459,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun send(command: ByteArray) {
-        val current = transport ?: return
         viewModelScope.launch(Dispatchers.IO) {
+            sendNow(command)
+        }
+    }
+
+    private suspend fun sendNow(command: ByteArray) {
+        val current = transport ?: return
+        withContext(Dispatchers.IO) {
             writeMutex.withLock {
                 try {
                     current.write(command)
@@ -305,10 +477,28 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun trimMhz(value: Double): String =
-        if (value % 1.0 == 0.0) value.toInt().toString() else "%.3f".format(value)
+    private fun loadChannels(): List<ScanChannel> {
+        return ChannelPlan.defaultChannels().map { channel ->
+            channel.copy(
+                centerMhzText = prefs.getString("center_${channel.number}", channel.centerMhzText) ?: channel.centerMhzText,
+                spanMhzText = prefs.getString("span_${channel.number}", channel.spanMhzText) ?: channel.spanMhzText,
+            )
+        }
+    }
+
+    private fun saveChannels(channels: List<ScanChannel>) {
+        prefs.edit().apply {
+            channels.forEach { channel ->
+                putString("center_${channel.number}", channel.centerMhzText)
+                putString("span_${channel.number}", channel.spanMhzText)
+            }
+        }.apply()
+    }
+
+    private fun trimMhz(value: Double): String = ChannelPlan.trimMhz(value)
 
     override fun onCleared() {
+        scanJob?.cancel()
         transport?.close()
         super.onCleared()
     }

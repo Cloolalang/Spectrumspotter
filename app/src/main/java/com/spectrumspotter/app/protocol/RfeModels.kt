@@ -35,6 +35,7 @@ data class SweepTrace(
     val stepMhz: Double,
     val amplitudesDbm: FloatArray,
     val capturedAtMillis: Long = System.currentTimeMillis(),
+    val channelNumber: Int? = null,
 ) {
     val stopMhz: Double
         get() = startMhz + stepMhz * (amplitudesDbm.size - 1).coerceAtLeast(0)
@@ -52,8 +53,9 @@ data class SweepTrace(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is SweepTrace) return false
-        return startMhz == other.startMhz &&
+            return startMhz == other.startMhz &&
             stepMhz == other.stepMhz &&
+            channelNumber == other.channelNumber &&
             amplitudesDbm.contentEquals(other.amplitudesDbm)
     }
 
@@ -61,6 +63,7 @@ data class SweepTrace(
         var result = startMhz.hashCode()
         result = 31 * result + stepMhz.hashCode()
         result = 31 * result + amplitudesDbm.contentHashCode()
+        result = 31 * result + (channelNumber ?: 0)
         return result
     }
 }

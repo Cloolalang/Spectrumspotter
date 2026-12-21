@@ -2,6 +2,13 @@
 
 All notable changes to SpectrumSpotter are recorded here.
 
+## Unreleased
+
+### Added
+
+- Frequency control panel for 10 channels, each with a center frequency and span
+- Channel scan with start and stop controls. The scan tunes each channel, records the peak frequency and level, then repeats
+
 ## 1.0 - 2026-12-21
 
 First release. SpectrumSpotter connects an Android phone to a handheld RF Explorer over USB OTG, controls the analyzer, and captures sweep measurements.

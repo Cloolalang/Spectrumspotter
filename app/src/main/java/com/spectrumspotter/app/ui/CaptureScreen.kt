@@ -42,6 +42,10 @@ fun CaptureScreen(
     onExport: () -> Unit,
     onStartMhzChange: (String) -> Unit,
     onStopMhzChange: (String) -> Unit,
+    onChannelCenterChange: (Int, String) -> Unit,
+    onChannelSpanChange: (Int, String) -> Unit,
+    onStartChannelScan: () -> Unit,
+    onStopChannelScan: () -> Unit,
 ) {
     Scaffold { padding ->
         Column(
@@ -99,6 +103,68 @@ fun CaptureScreen(
                 if (state.recording) "Recording  ${state.recordedSweeps} sweeps" else "Max hold shown in amber",
                 style = MaterialTheme.typography.bodySmall,
             )
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Frequency control", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Set the center frequency and span for each of the 10 channels.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    state.channels.forEach { channel ->
+                        val active = state.scanning && state.scanChannel == channel.number
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                if (active) "Channel ${channel.number}  scanning" else "Channel ${channel.number}",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = channel.centerMhzText,
+                                    onValueChange = { onChannelCenterChange(channel.number, it) },
+                                    label = { Text("Center MHz") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    enabled = !state.scanning,
+                                )
+                                OutlinedTextField(
+                                    value = channel.spanMhzText,
+                                    onValueChange = { onChannelSpanChange(channel.number, it) },
+                                    label = { Text("Span MHz") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    enabled = !state.scanning,
+                                )
+                            }
+                            val measurement = when {
+                                channel.measurementError != null -> channel.measurementError
+                                channel.peakMhz != null && channel.peakDbm != null ->
+                                    "Peak  %.3f MHz  %.1f dBm".format(channel.peakMhz, channel.peakDbm)
+                                else -> "No measurement yet"
+                            }
+                            Text(measurement, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (state.scanning) {
+                        Text(
+                            "Channel scan running, pass ${state.scanPass}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onStartChannelScan,
+                            enabled = state.connected && !state.scanning,
+                        ) { Text("Start channel scan") }
+                        OutlinedButton(
+                            onClick = onStopChannelScan,
+                            enabled = state.scanning,
+                        ) { Text("Stop channel scan") }
+                    }
+                }
+            }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
