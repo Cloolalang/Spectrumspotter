@@ -2,6 +2,8 @@
 
 Version 1.0. See [CHANGELOG.md](CHANGELOG.md).
 
+This project was developed and tested with an RF Explorer Ver 01.34 and a Samsung S23 smartphone.
+
 Android Studio project for connecting a phone to a handheld RF Explorer spectrum analyzer over USB OTG. The first slice can:
 
 - Detect the analyzer’s Silicon Labs CP2102 USB serial bridge
@@ -15,6 +17,8 @@ Android Studio project for connecting a phone to a handheld RF Explorer spectrum
 This project targets RF Explorer Standard and PLUS handhelds with a mini-USB port. RF Explorer PRO uses a different USB layout and is not supported yet.
 
 ## Hardware
+
+Developed and tested on an RF Explorer Ver 01.34 and a Samsung S23 smartphone.
 
 - Android phone with USB host / OTG support
 - Data-capable USB-C OTG adapter or cable
