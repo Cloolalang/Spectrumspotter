@@ -92,18 +92,6 @@ fun CaptureScreen(
                 }
             }
 
-            SpectrumPlot(state.sweep, state.maxHold, state.config)
-
-            val peak = state.sweep?.let { sweep ->
-                val index = sweep.peakIndex()
-                "%.3f MHz  %.1f dBm".format(sweep.frequencyMhz(index), sweep.amplitudesDbm[index])
-            } ?: "Waiting for sweep data"
-            Text("Peak  $peak", fontFamily = FontFamily.Monospace)
-            Text(
-                if (state.recording) "Recording  ${state.recordedSweeps} sweeps" else "Max hold shown in amber",
-                style = MaterialTheme.typography.bodySmall,
-            )
-
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Frequency control", style = MaterialTheme.typography.titleMedium)
@@ -111,6 +99,22 @@ fun CaptureScreen(
                         "Set the center frequency and span for each of the 10 channels.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onStartChannelScan,
+                            enabled = state.connected && !state.scanning,
+                        ) { Text("Start channel scan") }
+                        OutlinedButton(
+                            onClick = onStopChannelScan,
+                            enabled = state.scanning,
+                        ) { Text("Stop channel scan") }
+                    }
+                    if (state.scanning) {
+                        Text(
+                            "Channel scan running, pass ${state.scanPass}.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     state.channels.forEach { channel ->
                         val active = state.scanning && state.scanChannel == channel.number
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -147,24 +151,20 @@ fun CaptureScreen(
                             Text(measurement, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    if (state.scanning) {
-                        Text(
-                            "Channel scan running, pass ${state.scanPass}.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = onStartChannelScan,
-                            enabled = state.connected && !state.scanning,
-                        ) { Text("Start channel scan") }
-                        OutlinedButton(
-                            onClick = onStopChannelScan,
-                            enabled = state.scanning,
-                        ) { Text("Stop channel scan") }
-                    }
                 }
             }
+
+            SpectrumPlot(state.sweep, state.maxHold, state.config)
+
+            val peak = state.sweep?.let { sweep ->
+                val index = sweep.peakIndex()
+                "%.3f MHz  %.1f dBm".format(sweep.frequencyMhz(index), sweep.amplitudesDbm[index])
+            } ?: "Waiting for sweep data"
+            Text("Peak  $peak", fontFamily = FontFamily.Monospace)
+            Text(
+                if (state.recording) "Recording  ${state.recordedSweeps} sweeps" else "Max hold shown in amber",
+                style = MaterialTheme.typography.bodySmall,
+            )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
