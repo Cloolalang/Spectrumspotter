@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.spectrumspotter.app.BuildConfig
 import com.spectrumspotter.app.CaptureUiState
 import com.spectrumspotter.app.protocol.CellularBand
 import com.spectrumspotter.app.protocol.CellularOperator
@@ -70,7 +71,14 @@ fun CaptureScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("SpectrumSpotter", style = MaterialTheme.typography.headlineSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("SpectrumSpotter", style = MaterialTheme.typography.headlineSmall)
+                Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+            }
             Text(CellularSurvey.CONFIG_NAME, style = MaterialTheme.typography.titleMedium)
             Text(
                 "USB OTG control and sweep capture for handheld RF Explorer analyzers.",
