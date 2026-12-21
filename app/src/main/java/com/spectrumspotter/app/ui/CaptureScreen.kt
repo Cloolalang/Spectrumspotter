@@ -30,6 +30,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.spectrumspotter.app.CaptureUiState
+import com.spectrumspotter.app.protocol.CellularBand
+import com.spectrumspotter.app.protocol.CellularOperator
+import com.spectrumspotter.app.protocol.CellularSurvey
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,13 +47,19 @@ fun CaptureScreen(
     onExport: () -> Unit,
     onStartMhzChange: (String) -> Unit,
     onStopMhzChange: (String) -> Unit,
-    onChannelCenterChange: (Int, String) -> Unit,
-    onChannelSpanChange: (Int, String) -> Unit,
-    onChannelIncludedChange: (Int, Boolean) -> Unit,
+    onChannelNameChange: (String, String) -> Unit,
+    onChannelEarfcnChange: (String, String) -> Unit,
+    onChannelOperatorChange: (String, CellularOperator) -> Unit,
+    onChannelSpanChange: (String, String) -> Unit,
+    onChannelIncludedChange: (String, Boolean) -> Unit,
+    onAddBand: (CellularBand) -> Unit,
+    onAddEarfcns: (CellularBand, String) -> Unit,
+    onRemoveChannel: (String) -> Unit,
     onStartChannelScan: () -> Unit,
     onStopChannelScan: () -> Unit,
     onScanSecondsChange: (String) -> Unit,
     onChartAveragePowerChange: (Boolean) -> Unit,
+    onChartByOperatorChange: (Boolean) -> Unit,
 ) {
     Scaffold { padding ->
         Column(
@@ -62,6 +71,7 @@ fun CaptureScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("SpectrumSpotter", style = MaterialTheme.typography.headlineSmall)
+            Text(CellularSurvey.CONFIG_NAME, style = MaterialTheme.typography.titleMedium)
             Text(
                 "USB OTG control and sweep capture for handheld RF Explorer analyzers.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -140,72 +150,21 @@ fun CaptureScreen(
                             OutlinedButton(onClick = { onChartAveragePowerChange(true) }) { Text("Average power") }
                         }
                     }
-                    PeakChart(state.peakHistory, averagePower = state.chartAveragePower)
-                    state.channels.forEach { channel ->
-                        val shown = if (state.chartAveragePower) channel.averageDbm else channel.peakDbm
-                        val result = when {
-                            !channel.included -> "Excluded"
-                            channel.measurementError != null -> channel.measurementError
-                            shown != null -> "%.1f dBm".format(shown)
-                            else -> "—"
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = channel.included,
-                                    onCheckedChange = { onChannelIncludedChange(channel.number, it) },
-                                    enabled = !state.scanning,
-                                )
-                                Text("Channel ${channel.number}")
-                            }
-                            Text(result, fontFamily = FontFamily.Monospace)
-                        }
-                    }
                 }
             }
 
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Frequency control", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Set the center frequency and span for each of the 10 channels.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    state.channels.forEach { channel ->
-                        val active = state.scanning && state.scanChannel == channel.number
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                if (active) "Channel ${channel.number}  scanning" else "Channel ${channel.number}",
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = channel.centerMhzText,
-                                    onValueChange = { onChannelCenterChange(channel.number, it) },
-                                    label = { Text("Center MHz") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
-                                    enabled = !state.scanning,
-                                )
-                                OutlinedTextField(
-                                    value = channel.spanMhzText,
-                                    onValueChange = { onChannelSpanChange(channel.number, it) },
-                                    label = { Text("Span MHz") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true,
-                                    enabled = !state.scanning,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            CellularSurveyCharts(state, onChartByOperatorChange)
+            CellularSurveyBands(
+                state = state,
+                onNameChange = onChannelNameChange,
+                onEarfcnChange = onChannelEarfcnChange,
+                onOperatorChange = onChannelOperatorChange,
+                onSpanChange = onChannelSpanChange,
+                onIncludedChange = onChannelIncludedChange,
+                onAddBand = onAddBand,
+                onAddEarfcns = onAddEarfcns,
+                onRemoveChannel = onRemoveChannel,
+            )
 
             SpectrumPlot(state.sweep, state.maxHold, state.config)
 

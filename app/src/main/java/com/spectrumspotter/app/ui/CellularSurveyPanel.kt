@@ -1,0 +1,269 @@
+package com.spectrumspotter.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.spectrumspotter.app.CaptureUiState
+import com.spectrumspotter.app.protocol.CellularBand
+import com.spectrumspotter.app.protocol.CellularOperator
+import com.spectrumspotter.app.protocol.CellularSurvey
+import com.spectrumspotter.app.protocol.SurveyChannel
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CellularSurveyCharts(
+    state: CaptureUiState,
+    onChartByOperatorChange: (Boolean) -> Unit,
+) {
+    val labels = state.channels.associate { it.id to it.name.ifBlank { it.band.label } }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.chartByOperator) {
+                    OutlinedButton(onClick = { onChartByOperatorChange(false) }) { Text("Band charts") }
+                    Button(onClick = { onChartByOperatorChange(true) }) { Text("Operator charts") }
+                } else {
+                    Button(onClick = { onChartByOperatorChange(false) }) { Text("Band charts") }
+                    OutlinedButton(onClick = { onChartByOperatorChange(true) }) { Text("Operator charts") }
+                }
+            }
+            if (state.chartByOperator) {
+                CellularOperator.entries.forEach { operator ->
+                    val ids = state.channels.filter { it.operator == operator }.map { it.id }.toSet()
+                    val history = state.peakHistory.filter { it.channelId in ids }
+                    if (ids.isNotEmpty()) {
+                        PeakChart(
+                            history = history,
+                            averagePower = state.chartAveragePower,
+                            title = "${operator.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
+                            labels = labels,
+                        )
+                    }
+                }
+            } else {
+                state.channels.map { it.band }.distinct().forEach { band ->
+                    val ids = state.channels.filter { it.band == band }.map { it.id }.toSet()
+                    PeakChart(
+                        history = state.peakHistory.filter { it.channelId in ids },
+                        averagePower = state.chartAveragePower,
+                        title = "${band.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
+                        labels = labels,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CellularSurveyBands(
+    state: CaptureUiState,
+    onNameChange: (String, String) -> Unit,
+    onEarfcnChange: (String, String) -> Unit,
+    onOperatorChange: (String, CellularOperator) -> Unit,
+    onSpanChange: (String, String) -> Unit,
+    onIncludedChange: (String, Boolean) -> Unit,
+    onAddBand: (CellularBand) -> Unit,
+    onAddEarfcns: (CellularBand, String) -> Unit,
+    onRemoveChannel: (String) -> Unit,
+) {
+    val drafts = remember { mutableStateMapOf<String, String>() }
+    val present = state.channels.map { it.band }.distinct()
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Cellular Survey bands", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Enter a downlink EARFCN. GSM bands use a downlink ARFCN. The app converts that channel number to MHz. Up to ${CellularSurvey.MAX_SCANNED_PER_BAND} channels in a band can be scanned.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            present.forEach { band ->
+                BandTable(
+                    band = band,
+                    channels = state.channels.filter { it.band == band },
+                    scanning = state.scanning,
+                    scanChannelId = state.scanChannelId,
+                    chartAveragePower = state.chartAveragePower,
+                    draft = drafts[band.label].orEmpty(),
+                    onDraftChange = { drafts[band.label] = it },
+                    onNameChange = onNameChange,
+                    onEarfcnChange = onEarfcnChange,
+                    onOperatorChange = onOperatorChange,
+                    onSpanChange = onSpanChange,
+                    onIncludedChange = onIncludedChange,
+                    onAddEarfcns = onAddEarfcns,
+                    onRemoveChannel = onRemoveChannel,
+                )
+            }
+            val missing = CellularBand.entries.filter { band -> present.none { it == band } }
+            if (missing.isNotEmpty()) {
+                Text("Add band", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    missing.forEach { band ->
+                        OutlinedButton(onClick = { onAddBand(band) }, enabled = !state.scanning) {
+                            Text(band.label)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BandTable(
+    band: CellularBand,
+    channels: List<SurveyChannel>,
+    scanning: Boolean,
+    scanChannelId: String?,
+    chartAveragePower: Boolean,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onNameChange: (String, String) -> Unit,
+    onEarfcnChange: (String, String) -> Unit,
+    onOperatorChange: (String, CellularOperator) -> Unit,
+    onSpanChange: (String, String) -> Unit,
+    onIncludedChange: (String, Boolean) -> Unit,
+    onAddEarfcns: (CellularBand, String) -> Unit,
+    onRemoveChannel: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(band.label, style = MaterialTheme.typography.titleSmall)
+        channels.forEach { channel ->
+            val active = scanning && scanChannelId == channel.id
+            val shown = if (chartAveragePower) channel.averageDbm else channel.peakDbm
+            val result = when {
+                !channel.included -> "Excluded"
+                channel.measurementError != null -> channel.measurementError
+                shown != null -> "%.1f dBm".format(shown)
+                else -> "—"
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = channel.included,
+                            onCheckedChange = { onIncludedChange(channel.id, it) },
+                            enabled = !scanning,
+                        )
+                        Text(if (active) "${channel.name}  scanning" else channel.name.ifBlank { band.label })
+                    }
+                    Text(result, fontFamily = FontFamily.Monospace)
+                }
+                OutlinedTextField(
+                    value = channel.name,
+                    onValueChange = { onNameChange(channel.id, it) },
+                    label = { Text("Name") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    enabled = !scanning,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = channel.earfcnText,
+                        onValueChange = { onEarfcnChange(channel.id, it) },
+                        label = { Text(band.channelNumberLabel) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        enabled = !scanning,
+                    )
+                    OutlinedTextField(
+                        value = channel.spanMhzText,
+                        onValueChange = { onSpanChange(channel.id, it) },
+                        label = { Text("Span MHz") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        enabled = !scanning,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    OperatorMenu(channel.operator, enabled = !scanning) { onOperatorChange(channel.id, it) }
+                    Text(
+                        channel.downlinkMhz()?.let { "%.3f MHz".format(it) } ?: "Invalid channel",
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    OutlinedButton(onClick = { onRemoveChannel(channel.id) }, enabled = !scanning) {
+                        Text("Remove")
+                    }
+                }
+            }
+        }
+        OutlinedTextField(
+            value = draft,
+            onValueChange = onDraftChange,
+            label = { Text("Add ${band.channelNumberLabel}") },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !scanning,
+        )
+        Button(
+            onClick = {
+                onAddEarfcns(band, draft)
+                onDraftChange("")
+            },
+            enabled = !scanning,
+        ) { Text("Add channels") }
+    }
+}
+
+@Composable
+private fun OperatorMenu(
+    selected: CellularOperator,
+    enabled: Boolean,
+    onSelected: (CellularOperator) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, enabled = enabled) {
+            Text(selected.label)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CellularOperator.entries.forEach { operator ->
+                DropdownMenuItem(
+                    text = { Text(operator.label) },
+                    onClick = {
+                        onSelected(operator)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}

@@ -40,23 +40,23 @@ private val ChannelColors = listOf(
     Color(0xFF90CAF9),
 )
 
-fun channelColor(channelNumber: Int): Color =
-    ChannelColors[(channelNumber - 1).mod(ChannelColors.size)]
+fun channelColor(index: Int): Color =
+    ChannelColors[index.mod(ChannelColors.size)]
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PeakChart(
     history: List<PeakSample>,
     averagePower: Boolean = false,
+    title: String = if (averagePower) "Average power" else "Peak amplitude",
+    labels: Map<String, String> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
     val top = RfeCommands.MEASUREMENT_TOP_DBM.toFloat()
     val bottom = RfeCommands.MEASUREMENT_BOTTOM_DBM.toFloat()
+    val series = history.map { it.channelId }.distinct()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            if (averagePower) "Average power" else "Peak amplitude",
-            style = MaterialTheme.typography.titleSmall,
-        )
+        Text(title, style = MaterialTheme.typography.titleSmall)
         Text(
             if (averagePower) {
                 "Average power across the occupied LTE bandwidth, 90% of the channel span. Each scan adds a point. The right edge is now."
@@ -103,9 +103,9 @@ fun PeakChart(
                 return topPad + plotHeight * (top - clamped) / span
             }
 
-            history.groupBy { it.channelNumber }.forEach { (channel, samples) ->
+            history.groupBy { it.channelId }.forEach { (channel, samples) ->
                 val ordered = samples.sortedBy { it.capturedAtMillis }
-                val color = channelColor(channel)
+                val color = channelColor(series.indexOf(channel).coerceAtLeast(0))
                 if (ordered.size == 1) {
                     val sample = ordered.first()
                     drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(sample.chartDbm(averagePower))))
@@ -137,12 +137,12 @@ fun PeakChart(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                history.map { it.channelNumber }.distinct().sorted().forEach { channel ->
+                series.forEachIndexed { index, channel ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Canvas(Modifier.size(10.dp)) {
-                            drawCircle(channelColor(channel))
+                            drawCircle(channelColor(index))
                         }
-                        Text("Ch $channel", style = MaterialTheme.typography.bodySmall)
+                        Text(labels[channel] ?: channel, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

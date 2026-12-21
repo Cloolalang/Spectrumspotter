@@ -17,6 +17,7 @@ All notable changes to SpectrumSpotter are recorded here.
 - Channel scan baseline of 1.0 second per channel, adjustable when a retune needs more settle time
 - Rolling chart option for average power across all sweep points, alongside peak amplitude
 - Average power uses the occupied LTE bandwidth, 90% of the channel span
+- Cellular Survey config with band channel tables, downlink EARFCN entry, channel names, operators, and band or operator rolling charts
 - On-phone debug logging is suppressed after the USB connection checks
 - Measurement data is saved only after Record is started
 

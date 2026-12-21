@@ -76,13 +76,19 @@ class MainActivity : ComponentActivity() {
                     onExport = { exportLauncher.launch(CsvExporter.fileName()) },
                     onStartMhzChange = viewModel::updateStartMhz,
                     onStopMhzChange = viewModel::updateStopMhz,
-                    onChannelCenterChange = viewModel::updateChannelCenter,
+                    onChannelNameChange = viewModel::updateChannelName,
+                    onChannelEarfcnChange = viewModel::updateChannelEarfcn,
+                    onChannelOperatorChange = viewModel::updateChannelOperator,
                     onChannelSpanChange = viewModel::updateChannelSpan,
                     onChannelIncludedChange = viewModel::updateChannelIncluded,
+                    onAddBand = viewModel::addBand,
+                    onAddEarfcns = viewModel::addEarfcns,
+                    onRemoveChannel = viewModel::removeChannel,
                     onStartChannelScan = viewModel::startChannelScan,
                     onStopChannelScan = viewModel::stopChannelScan,
                     onScanSecondsChange = viewModel::updateScanSeconds,
                     onChartAveragePowerChange = viewModel::updateChartAveragePower,
+                    onChartByOperatorChange = viewModel::updateChartByOperator,
                 )
             }
         }

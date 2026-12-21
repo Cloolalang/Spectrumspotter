@@ -1,7 +1,7 @@
 package com.spectrumspotter.app.protocol
 
 data class PeakSample(
-    val channelNumber: Int,
+    val channelId: String,
     val peakDbm: Float,
     val capturedAtMillis: Long,
     val averageDbm: Float,
@@ -17,7 +17,7 @@ object PeakHistory {
         val cutoff = sample.capturedAtMillis - WINDOW_MS
         return (history + sample)
             .filter { it.capturedAtMillis >= cutoff }
-            .groupBy { it.channelNumber }
+            .groupBy { it.channelId }
             .flatMap { (_, samples) -> samples.takeLast(MAX_PER_CHANNEL) }
             .sortedBy { it.capturedAtMillis }
     }

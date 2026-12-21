@@ -9,6 +9,9 @@ import androidx.lifecycle.viewModelScope
 import com.spectrumspotter.app.capture.CsvExporter
 import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.protocol.AnalyzerConfig
+import com.spectrumspotter.app.protocol.CellularBand
+import com.spectrumspotter.app.protocol.CellularOperator
+import com.spectrumspotter.app.protocol.CellularSurvey
 import com.spectrumspotter.app.protocol.ChannelPlan
 import com.spectrumspotter.app.protocol.ChannelTune
 import com.spectrumspotter.app.protocol.DeviceIdentity
@@ -17,7 +20,7 @@ import com.spectrumspotter.app.protocol.RfeMessage
 import com.spectrumspotter.app.protocol.RfeParser
 import com.spectrumspotter.app.protocol.PeakHistory
 import com.spectrumspotter.app.protocol.PeakSample
-import com.spectrumspotter.app.protocol.ScanChannel
+import com.spectrumspotter.app.protocol.SurveyChannel
 import com.spectrumspotter.app.protocol.ScanTiming
 import com.spectrumspotter.app.protocol.SweepTrace
 import com.spectrumspotter.app.protocol.amplitudeByteToDbm
@@ -44,7 +47,7 @@ data class CaptureUiState(
     val holding: Boolean = false,
     val recording: Boolean = false,
     val scanning: Boolean = false,
-    val scanChannel: Int? = null,
+    val scanChannelId: String? = null,
     val scanPass: Int = 0,
     val status: String = "Connect an RF Explorer over USB OTG, or start demo mode.",
     val error: String? = null,
@@ -57,10 +60,11 @@ data class CaptureUiState(
     val recordedSweeps: Int = 0,
     val startMhzText: String = "240",
     val stopMhzText: String = "960",
-    val channels: List<ScanChannel> = ChannelPlan.defaultChannels(),
+    val channels: List<SurveyChannel> = CellularSurvey.defaultChannels(),
     val peakHistory: List<PeakSample> = emptyList(),
     val scanSecondsText: String = ScanTiming.BASELINE_TEXT,
     val chartAveragePower: Boolean = false,
+    val chartByOperator: Boolean = false,
 )
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
@@ -73,9 +77,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private val _state = MutableStateFlow(
         CaptureUiState(
             usbHostSupported = application.packageManager.hasSystemFeature("android.hardware.usb.host"),
-            channels = loadChannels(),
+            channels = loadSurveyChannels(),
             scanSecondsText = loadScanSeconds(),
             chartAveragePower = prefs.getBoolean("chart_average_power", false),
+            chartByOperator = prefs.getBoolean("chart_by_operator", false),
         ),
     )
     val state: StateFlow<CaptureUiState> = _state
@@ -145,7 +150,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 recording = false,
                 peakHistory = emptyList(),
                 scanning = false,
-                scanChannel = null,
+                scanChannelId = null,
                 scanPass = 0,
                 recordedSweeps = 0,
                 sweep = null,
@@ -211,19 +216,64 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(stopMhzText = value) }
     }
 
-    fun updateChannelCenter(number: Int, value: String) {
+    fun updateChannelName(id: String, value: String) {
         if (_state.value.scanning) return
-        updateChannel(number) { it.copy(centerMhzText = value, measurementError = null) }
+        updateChannel(id) { it.copy(name = value, measurementError = null) }
     }
 
-    fun updateChannelSpan(number: Int, value: String) {
+    fun updateChannelEarfcn(id: String, value: String) {
         if (_state.value.scanning) return
-        updateChannel(number) { it.copy(spanMhzText = value, measurementError = null) }
+        updateChannel(id) { it.copy(earfcnText = value, measurementError = null) }
     }
 
-    fun updateChannelIncluded(number: Int, included: Boolean) {
+    fun updateChannelOperator(id: String, operator: CellularOperator) {
         if (_state.value.scanning) return
-        updateChannel(number) { it.copy(included = included, measurementError = null) }
+        updateChannel(id) { it.copy(operator = operator, measurementError = null) }
+    }
+
+    fun updateChannelSpan(id: String, value: String) {
+        if (_state.value.scanning) return
+        updateChannel(id) { it.copy(spanMhzText = value, measurementError = null) }
+    }
+
+    fun updateChannelIncluded(id: String, included: Boolean) {
+        if (_state.value.scanning) return
+        val channel = _state.value.channels.firstOrNull { it.id == id } ?: return
+        if (included && !channel.included &&
+            CellularSurvey.includedCount(_state.value.channels, channel.band) >= CellularSurvey.MAX_SCANNED_PER_BAND
+        ) {
+            _state.update { it.copy(error = "${channel.band.label} can scan at most ${CellularSurvey.MAX_SCANNED_PER_BAND} channels.") }
+            return
+        }
+        updateChannel(id) { it.copy(included = included, measurementError = null) }
+    }
+
+    fun addBand(band: CellularBand) {
+        if (_state.value.scanning) return
+        if (_state.value.channels.any { it.band == band }) return
+        addChannels(band, listOf(""))
+    }
+
+    fun addEarfcns(band: CellularBand, text: String) {
+        if (_state.value.scanning) return
+        val numbers = text.split(',', ' ', '\n', ';').map { it.trim() }.filter { it.isNotEmpty() }
+        if (numbers.isEmpty()) {
+            _state.update { it.copy(error = "Enter one or more downlink channel numbers for ${band.label}.") }
+            return
+        }
+        addChannels(band, numbers)
+    }
+
+    fun removeChannel(id: String) {
+        if (_state.value.scanning) return
+        val remaining = _state.value.channels.filterNot { it.id == id }
+        _state.update { it.copy(channels = remaining) }
+        saveSurveyChannels(remaining)
+    }
+
+    fun updateChartByOperator(byOperator: Boolean) {
+        prefs.edit().putBoolean("chart_by_operator", byOperator).apply()
+        _state.update { it.copy(chartByOperator = byOperator) }
     }
 
     fun updateChartAveragePower(averagePower: Boolean) {
@@ -248,13 +298,20 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         if (_state.value.scanning) return
-        val included = ChannelPlan.includedChannels(_state.value.channels)
+        val included = CellularSurvey.includedChannels(_state.value.channels)
         if (included.isEmpty()) {
             _state.update { it.copy(error = "Tick at least one channel to include in the scan.") }
             return
         }
+        val overLimit = CellularBand.entries.firstOrNull {
+            CellularSurvey.includedCount(_state.value.channels, it) > CellularSurvey.MAX_SCANNED_PER_BAND
+        }
+        if (overLimit != null) {
+            _state.update { it.copy(error = "${overLimit.label} can scan at most ${CellularSurvey.MAX_SCANNED_PER_BAND} channels.") }
+            return
+        }
         val config = _state.value.config
-        val invalid = included.firstNotNullOfOrNull { ChannelPlan.validationError(it, config) }
+        val invalid = included.firstNotNullOfOrNull { CellularSurvey.validationError(it, config) }
         if (invalid != null) {
             _state.update { it.copy(error = invalid) }
             return
@@ -269,7 +326,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 scanning = true,
                 holding = false,
-                scanChannel = 1,
+                scanChannelId = included.first().id,
                 scanPass = 1,
                 error = null,
                 status = "Channel scan started.",
@@ -278,16 +335,16 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         scanJob = viewModelScope.launch {
             var pass = 1
             while (isActive && _state.value.scanning) {
-                for (channel in ChannelPlan.includedChannels(_state.value.channels)) {
+                for (channel in CellularSurvey.includedChannels(_state.value.channels)) {
                     if (!isActive || !_state.value.scanning) break
                     _state.update {
                         it.copy(
-                            scanChannel = channel.number,
+                            scanChannelId = channel.id,
                             scanPass = pass,
-                            status = "Channel scan: channel ${channel.number}, pass $pass.",
+                            status = "Channel scan: ${channel.name}, pass $pass.",
                         )
                     }
-                    measureChannel(channel.number)
+                    measureChannel(channel.id)
                 }
                 pass += 1
             }
@@ -329,37 +386,37 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             _state.update {
                 it.copy(
                     scanning = false,
-                    scanChannel = null,
+                    scanChannelId = null,
                     status = if (updateStatus) "Channel scan stopped." else it.status,
                 )
             }
         }
     }
 
-    private suspend fun measureChannel(number: Int) {
+    private suspend fun measureChannel(id: String) {
         val startedAt = System.currentTimeMillis()
         try {
-            val channel = _state.value.channels.first { it.number == number }
-            val tune = ChannelPlan.parse(channel)
+            val channel = _state.value.channels.first { it.id == id }
+            val tune = channel.tune()
             if (tune == null) {
-                updateChannel(number) { it.copy(measurementError = "Channel $number has an invalid center or span.") }
+                updateChannel(id) { it.copy(measurementError = "${channel.name} has an invalid downlink channel or span.") }
                 return
             }
             _state.update { it.copy(maxHold = null) }
             val tuned = applyTune(tune)
             if (!tuned) {
-                updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
+                updateChannel(id) { it.copy(measurementError = "${channel.name} did not return a sweep.") }
                 return
             }
             val sweep = _state.value.sweep
             if (sweep == null) {
-                updateChannel(number) { it.copy(measurementError = "Channel $number did not return a sweep.") }
+                updateChannel(id) { it.copy(measurementError = "${channel.name} did not return a sweep.") }
                 return
             }
             val peakIndex = sweep.peakIndex()
             val peakDbm = sweep.amplitudesDbm[peakIndex]
             val averageDbm = sweep.averagePowerDbm()
-            updateChannel(number) {
+            updateChannel(id) {
                 it.copy(
                     peakMhz = sweep.frequencyMhz(peakIndex),
                     peakDbm = peakDbm,
@@ -371,7 +428,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 state.copy(
                     peakHistory = PeakHistory.append(
                         state.peakHistory,
-                        PeakSample(number, peakDbm, System.currentTimeMillis(), averageDbm),
+                        PeakSample(id, peakDbm, System.currentTimeMillis(), averageDbm),
                     ),
                 )
             }
@@ -420,14 +477,35 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         return false
     }
 
-    private fun updateChannel(number: Int, transform: (ScanChannel) -> ScanChannel) {
+    private fun updateChannel(id: String, transform: (SurveyChannel) -> SurveyChannel) {
         _state.update { state ->
             val channels = state.channels.map { channel ->
-                if (channel.number == number) transform(channel) else channel
+                if (channel.id == id) transform(channel) else channel
             }
             state.copy(channels = channels)
         }
-        saveChannels(_state.value.channels)
+        saveSurveyChannels(_state.value.channels)
+    }
+
+    private fun addChannels(band: CellularBand, earfcns: List<String>) {
+        val existing = _state.value.channels
+        var included = CellularSurvey.includedCount(existing, band)
+        val added = earfcns.mapIndexed { index, earfcn ->
+            val canInclude = included < CellularSurvey.MAX_SCANNED_PER_BAND
+            if (canInclude) included += 1
+            SurveyChannel(
+                id = "${band.label}-${System.currentTimeMillis()}-$index",
+                band = band,
+                name = if (earfcn.isBlank()) band.label else "${band.label} $earfcn",
+                earfcnText = earfcn,
+                operator = CellularOperator.VF,
+                spanMhzText = if (band.kind == com.spectrumspotter.app.protocol.RadioKind.GSM) "1" else "10",
+                included = canInclude,
+            )
+        }
+        val channels = existing + added
+        _state.update { it.copy(channels = channels, error = null) }
+        saveSurveyChannels(channels)
     }
 
     private fun openTransport(next: RfeTransport, demo: Boolean) {
@@ -457,7 +535,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                                         connected = false,
                                         connecting = false,
                                         scanning = false,
-                                        scanChannel = null,
+                                        scanChannelId = null,
                                         status = reason ?: "Connection closed.",
                                         error = reason,
                                     )
@@ -548,7 +626,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             startMhz = config.startMhz,
             stepMhz = config.stepMhz,
             amplitudesDbm = amplitudes,
-            channelNumber = if (_state.value.scanning) _state.value.scanChannel else null,
+            channelNumber = if (_state.value.scanning) {
+                _state.value.channels.indexOfFirst { it.id == _state.value.scanChannelId }.takeIf { it >= 0 }?.plus(1)
+            } else {
+                null
+            },
         )
         val previousMax = _state.value.maxHold
         val maxHold = if (previousMax == null || previousMax.size != amplitudes.size) {
@@ -662,35 +744,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         return if (ScanTiming.parseSeconds(saved) != null) saved else ScanTiming.BASELINE_TEXT
     }
 
-    private fun loadChannels(): List<ScanChannel> {
-        val loaded = ChannelPlan.defaultChannels().map { channel ->
-            channel.copy(
-                centerMhzText = prefs.getString("center_${channel.number}", channel.centerMhzText) ?: channel.centerMhzText,
-                spanMhzText = prefs.getString("span_${channel.number}", channel.spanMhzText) ?: channel.spanMhzText,
-                included = prefs.getBoolean("included_${channel.number}", true),
-            )
-        }
-        val migrated = loaded.map { channel ->
-            when {
-                channel.number == 1 && channel.centerMhzText == "260" && channel.spanMhzText == "20" ->
-                    channel.copy(centerMhzText = "806.00", spanMhzText = "10")
-                channel.number == 2 && channel.centerMhzText == "330" && channel.spanMhzText == "20" ->
-                    channel.copy(centerMhzText = "816.00", spanMhzText = "10")
-                else -> channel
-            }
-        }
-        if (migrated != loaded) saveChannels(migrated)
-        return migrated
-    }
+    private fun loadSurveyChannels(): List<SurveyChannel> =
+        CellularSurvey.decode(prefs.getString("cellular_survey", null)) ?: CellularSurvey.defaultChannels()
 
-    private fun saveChannels(channels: List<ScanChannel>) {
-        prefs.edit().apply {
-            channels.forEach { channel ->
-                putString("center_${channel.number}", channel.centerMhzText)
-                putString("span_${channel.number}", channel.spanMhzText)
-                putBoolean("included_${channel.number}", channel.included)
-            }
-        }.apply()
+    private fun saveSurveyChannels(channels: List<SurveyChannel>) {
+        prefs.edit().putString("cellular_survey", CellularSurvey.encode(channels)).apply()
     }
 
     private fun trimMhz(value: Double): String = ChannelPlan.trimMhz(value)
