@@ -14,6 +14,8 @@ import com.spectrumspotter.app.protocol.DeviceIdentity
 import com.spectrumspotter.app.protocol.RfeCommands
 import com.spectrumspotter.app.protocol.RfeMessage
 import com.spectrumspotter.app.protocol.RfeParser
+import com.spectrumspotter.app.protocol.PeakHistory
+import com.spectrumspotter.app.protocol.PeakSample
 import com.spectrumspotter.app.protocol.ScanChannel
 import com.spectrumspotter.app.protocol.SweepTrace
 import com.spectrumspotter.app.protocol.amplitudeByteToDbm
@@ -54,6 +56,7 @@ data class CaptureUiState(
     val startMhzText: String = "240",
     val stopMhzText: String = "960",
     val channels: List<ScanChannel> = ChannelPlan.defaultChannels(),
+    val peakHistory: List<PeakSample> = emptyList(),
 )
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
@@ -121,6 +124,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 demoMode = false,
                 holding = false,
                 recording = false,
+                peakHistory = emptyList(),
                 scanning = false,
                 scanChannel = null,
                 scanPass = 0,
@@ -310,11 +314,20 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             return
         }
         val peakIndex = sweep.peakIndex()
+        val peakDbm = sweep.amplitudesDbm[peakIndex]
         updateChannel(number) {
             it.copy(
                 peakMhz = sweep.frequencyMhz(peakIndex),
-                peakDbm = sweep.amplitudesDbm[peakIndex],
+                peakDbm = peakDbm,
                 measurementError = null,
+            )
+        }
+        _state.update { state ->
+            state.copy(
+                peakHistory = PeakHistory.append(
+                    state.peakHistory,
+                    PeakSample(number, peakDbm, System.currentTimeMillis()),
+                ),
             )
         }
     }

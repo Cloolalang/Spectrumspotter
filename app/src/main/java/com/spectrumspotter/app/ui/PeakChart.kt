@@ -1,0 +1,140 @@
+package com.spectrumspotter.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import com.spectrumspotter.app.protocol.PeakHistory
+import com.spectrumspotter.app.protocol.PeakSample
+import com.spectrumspotter.app.protocol.RfeCommands
+
+private val ChartBackground = Color(0xFF101814)
+private val ChartGrid = Color(0xFF2A3A32)
+private val ChannelColors = listOf(
+    Color(0xFF7CDB8A),
+    Color(0xFFF0C14A),
+    Color(0xFF6CB6FF),
+    Color(0xFFFF8A65),
+    Color(0xFFCE93D8),
+    Color(0xFF4DD0E1),
+    Color(0xFFFFF176),
+    Color(0xFFA5D6A7),
+    Color(0xFFFFAB91),
+    Color(0xFF90CAF9),
+)
+
+fun channelColor(channelNumber: Int): Color =
+    ChannelColors[(channelNumber - 1).mod(ChannelColors.size)]
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PeakChart(
+    history: List<PeakSample>,
+    modifier: Modifier = Modifier,
+) {
+    val top = RfeCommands.MEASUREMENT_TOP_DBM.toFloat()
+    val bottom = RfeCommands.MEASUREMENT_BOTTOM_DBM.toFloat()
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Peak amplitude", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Each scan adds a point. The right edge is now.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(180.dp)
+                .background(ChartBackground),
+        ) {
+            val leftPad = 8f
+            val rightPad = 8f
+            val topPad = 8f
+            val bottomPad = 8f
+            val plotWidth = size.width - leftPad - rightPad
+            val plotHeight = size.height - topPad - bottomPad
+            val span = (top - bottom).takeIf { it != 0f } ?: 80f
+
+            for (i in 0..4) {
+                val y = topPad + plotHeight * i / 4f
+                drawLine(ChartGrid, Offset(leftPad, y), Offset(size.width - rightPad, y), strokeWidth = 1f)
+            }
+            for (i in 0..4) {
+                val x = leftPad + plotWidth * i / 4f
+                drawLine(ChartGrid, Offset(x, topPad), Offset(x, size.height - bottomPad), strokeWidth = 1f)
+            }
+
+            if (history.isEmpty()) return@Canvas
+
+            val now = history.maxOf { it.capturedAtMillis }
+            val windowStart = now - PeakHistory.WINDOW_MS
+
+            fun xFor(time: Long): Float {
+                val fraction = ((time - windowStart).toFloat() / PeakHistory.WINDOW_MS).coerceIn(0f, 1f)
+                return leftPad + plotWidth * fraction
+            }
+
+            fun yFor(dbm: Float): Float {
+                val clamped = dbm.coerceIn(bottom, top)
+                return topPad + plotHeight * (top - clamped) / span
+            }
+
+            history.groupBy { it.channelNumber }.forEach { (channel, samples) ->
+                val ordered = samples.sortedBy { it.capturedAtMillis }
+                val color = channelColor(channel)
+                if (ordered.size == 1) {
+                    val sample = ordered.first()
+                    drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(sample.peakDbm)))
+                } else {
+                    val path = Path()
+                    ordered.forEachIndexed { index, sample ->
+                        val point = Offset(xFor(sample.capturedAtMillis), yFor(sample.peakDbm))
+                        if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+                    }
+                    drawPath(path, color, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
+                    val last = ordered.last()
+                    drawCircle(color, radius = 5f, center = Offset(xFor(last.capturedAtMillis), yFor(last.peakDbm)))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Earlier", style = MaterialTheme.typography.bodySmall)
+            Text("-30 dBm top, -110 dBm bottom", style = MaterialTheme.typography.bodySmall)
+            Text("Now", style = MaterialTheme.typography.bodySmall)
+        }
+        if (history.isEmpty()) {
+            Text("Start channel scan to plot peak amplitude.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                history.map { it.channelNumber }.distinct().sorted().forEach { channel ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Canvas(Modifier.size(10.dp)) {
+                            drawCircle(channelColor(channel))
+                        }
+                        Text("Ch $channel", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -117,6 +117,7 @@ fun CaptureScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
+                    PeakChart(state.peakHistory)
                     state.channels.forEach { channel ->
                         val result = when {
                             !channel.included -> "Excluded"
