@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.spectrumspotter.app.protocol.PeakHistory
 import com.spectrumspotter.app.protocol.PeakSample
-import com.spectrumspotter.app.protocol.RfeCommands
+import com.spectrumspotter.app.protocol.SurveyMetric
 
 private val ChartBackground = Color(0xFF101814)
 private val ChartGrid = Color(0xFF2A3A32)
@@ -43,19 +43,27 @@ private val ChannelColors = listOf(
 fun channelColor(index: Int): Color =
     ChannelColors[index.mod(ChannelColors.size)]
 
+private fun metricCaption(metric: SurveyMetric): String = when (metric) {
+    SurveyMetric.PEAK -> "Each scan adds a point. The right edge is now."
+    SurveyMetric.AVERAGE ->
+        "Average power across the occupied LTE bandwidth, 90% of the channel span. Each scan adds a point. The right edge is now."
+    SurveyMetric.ESTIMATED_RSRP ->
+        "Estimated RSRP from the occupied-carrier RSSI minus the LTE bandwidth adjustment. Each scan adds a point. The right edge is now."
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PeakChart(
     history: List<PeakSample>,
-    averagePower: Boolean = false,
-    title: String = if (averagePower) "Average power" else "Peak amplitude",
+    metric: SurveyMetric = SurveyMetric.PEAK,
+    title: String = metric.label,
     labels: Map<String, String> = emptyMap(),
     seriesOrder: List<String> = emptyList(),
     colorIndexes: Map<String, Int> = emptyMap(),
     modifier: Modifier = Modifier,
 ) {
-    val top = RfeCommands.MEASUREMENT_TOP_DBM.toFloat()
-    val bottom = RfeCommands.MEASUREMENT_BOTTOM_DBM.toFloat()
+    val top = if (metric == SurveyMetric.ESTIMATED_RSRP) -50f else -30f
+    val bottom = if (metric == SurveyMetric.ESTIMATED_RSRP) -140f else -110f
     val present = history.map { it.channelId }.toSet()
     val series = if (seriesOrder.isEmpty()) {
         history.map { it.channelId }.distinct()
@@ -70,14 +78,7 @@ fun PeakChart(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
-        Text(
-            if (averagePower) {
-                "Average power across the occupied LTE bandwidth, 90% of the channel span. Each scan adds a point. The right edge is now."
-            } else {
-                "Each scan adds a point. The right edge is now."
-            },
-            style = MaterialTheme.typography.bodySmall,
-        )
+        Text(metricCaption(metric), style = MaterialTheme.typography.bodySmall)
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -121,27 +122,46 @@ fun PeakChart(
                 val color = colorFor(channel)
                 if (ordered.size == 1) {
                     val sample = ordered.first()
-                    drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(sample.chartDbm(averagePower))))
+                    val level = sample.chartDbm(metric) ?: return@forEach
+                    drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(level)))
                 } else {
                     val path = Path()
-                    ordered.forEachIndexed { index, sample ->
-                        val point = Offset(xFor(sample.capturedAtMillis), yFor(sample.chartDbm(averagePower)))
-                        if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+                    var started = false
+                    ordered.forEach { sample ->
+                        val level = sample.chartDbm(metric) ?: return@forEach
+                        val point = Offset(xFor(sample.capturedAtMillis), yFor(level))
+                        if (!started) {
+                            path.moveTo(point.x, point.y)
+                            started = true
+                        } else {
+                            path.lineTo(point.x, point.y)
+                        }
                     }
-                    drawPath(path, color, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
-                    val last = ordered.last()
-                    drawCircle(color, radius = 5f, center = Offset(xFor(last.capturedAtMillis), yFor(last.chartDbm(averagePower))))
+                    if (started) {
+                        drawPath(path, color, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
+                    }
+                    val last = ordered.lastOrNull { it.chartDbm(metric) != null }
+                    if (last != null) {
+                        drawCircle(
+                            color,
+                            radius = 5f,
+                            center = Offset(xFor(last.capturedAtMillis), yFor(last.chartDbm(metric)!!)),
+                        )
+                    }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Earlier", style = MaterialTheme.typography.bodySmall)
-            Text("-30 dBm top, -110 dBm bottom", style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (metric == SurveyMetric.ESTIMATED_RSRP) "-50 dBm top, -140 dBm bottom" else "-30 dBm top, -110 dBm bottom",
+                style = MaterialTheme.typography.bodySmall,
+            )
             Text("Now", style = MaterialTheme.typography.bodySmall)
         }
         if (history.isEmpty()) {
             Text(
-                if (averagePower) "Start channel scan to plot average power." else "Start channel scan to plot peak amplitude.",
+                "Start channel scan to plot ${metric.label.lowercase()}.",
                 style = MaterialTheme.typography.bodySmall,
             )
         } else {

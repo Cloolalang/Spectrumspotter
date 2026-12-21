@@ -35,6 +35,7 @@ import com.spectrumspotter.app.protocol.CellularBand
 import com.spectrumspotter.app.protocol.CellularOperator
 import com.spectrumspotter.app.protocol.CellularSurvey
 import com.spectrumspotter.app.protocol.SurveyChannel
+import com.spectrumspotter.app.protocol.SurveyMetric
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,8 +63,8 @@ fun CellularSurveyCharts(
                     if (ids.isNotEmpty()) {
                         PeakChart(
                             history = history,
-                            averagePower = state.chartAveragePower,
-                            title = "${operator.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
+                            metric = state.surveyMetric,
+                            title = "${operator.label}  ${state.surveyMetric.label}",
                             labels = labels,
                             seriesOrder = ids,
                             colorIndexes = operatorChannels.associate { it.id to it.band.ordinal },
@@ -75,8 +76,8 @@ fun CellularSurveyCharts(
                     val ids = state.channels.filter { it.band == band }.map { it.id }
                     PeakChart(
                         history = state.peakHistory.filter { it.channelId in ids },
-                        averagePower = state.chartAveragePower,
-                        title = "${band.label}  ${if (state.chartAveragePower) "average power" else "peak amplitude"}",
+                        metric = state.surveyMetric,
+                        title = "${band.label}  ${state.surveyMetric.label}",
                         labels = labels,
                         seriesOrder = ids,
                     )
@@ -114,7 +115,7 @@ fun CellularSurveyBands(
                     channels = state.channels.filter { it.band == band },
                     scanning = state.scanning,
                     scanChannelId = state.scanChannelId,
-                    chartAveragePower = state.chartAveragePower,
+                    metric = state.surveyMetric,
                     draft = drafts[band.label].orEmpty(),
                     onDraftChange = { drafts[band.label] = it },
                     onNameChange = onNameChange,
@@ -148,7 +149,7 @@ private fun BandTable(
     channels: List<SurveyChannel>,
     scanning: Boolean,
     scanChannelId: String?,
-    chartAveragePower: Boolean,
+    metric: SurveyMetric,
     draft: String,
     onDraftChange: (String) -> Unit,
     onNameChange: (String, String) -> Unit,
@@ -163,11 +164,16 @@ private fun BandTable(
         Text(band.label, style = MaterialTheme.typography.titleSmall)
         channels.forEach { channel ->
             val active = scanning && scanChannelId == channel.id
-            val shown = if (chartAveragePower) channel.averageDbm else channel.peakDbm
+            val shown = when (metric) {
+                SurveyMetric.PEAK -> channel.peakDbm
+                SurveyMetric.AVERAGE -> channel.averageDbm
+                SurveyMetric.ESTIMATED_RSRP -> channel.estimatedRsrpDbm
+            }
             val result = when {
                 !channel.included -> "Excluded"
                 channel.measurementError != null -> channel.measurementError
                 shown != null -> "%.1f dBm".format(shown)
+                metric == SurveyMetric.ESTIMATED_RSRP -> "RSRP —"
                 else -> "—"
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

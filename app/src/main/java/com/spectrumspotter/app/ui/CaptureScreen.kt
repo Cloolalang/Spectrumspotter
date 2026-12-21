@@ -35,6 +35,7 @@ import com.spectrumspotter.app.CaptureUiState
 import com.spectrumspotter.app.protocol.CellularBand
 import com.spectrumspotter.app.protocol.CellularOperator
 import com.spectrumspotter.app.protocol.CellularSurvey
+import com.spectrumspotter.app.protocol.SurveyMetric
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -60,7 +61,7 @@ fun CaptureScreen(
     onStartChannelScan: () -> Unit,
     onStopChannelScan: () -> Unit,
     onScanSecondsChange: (String) -> Unit,
-    onChartAveragePowerChange: (Boolean) -> Unit,
+    onSurveyMetricChange: (SurveyMetric) -> Unit,
     onChartByOperatorChange: (Boolean) -> Unit,
     onShowPage: (AppPage) -> Unit,
     onStopDonor: () -> Unit,
@@ -122,7 +123,7 @@ fun CaptureScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Measurement results", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Range -110 to -30 dBm. Each channel keeps the sweep peak and the average power across the occupied LTE bandwidth, 90% of the channel span. Nothing is saved unless Record is on.",
+                        "Range -110 to -30 dBm. Estimated RSRP is the occupied-carrier RSSI minus the LTE bandwidth adjustment. Nothing is saved unless Record is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
@@ -160,12 +161,12 @@ fun CaptureScreen(
                         )
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.chartAveragePower) {
-                            OutlinedButton(onClick = { onChartAveragePowerChange(false) }) { Text("Peak") }
-                            Button(onClick = { onChartAveragePowerChange(true) }) { Text("Average power") }
-                        } else {
-                            Button(onClick = { onChartAveragePowerChange(false) }) { Text("Peak") }
-                            OutlinedButton(onClick = { onChartAveragePowerChange(true) }) { Text("Average power") }
+                        SurveyMetric.entries.forEach { metric ->
+                            if (state.surveyMetric == metric) {
+                                Button(onClick = { onSurveyMetricChange(metric) }) { Text(metric.label) }
+                            } else {
+                                OutlinedButton(onClick = { onSurveyMetricChange(metric) }) { Text(metric.label) }
+                            }
                         }
                     }
                 }

@@ -5,8 +5,13 @@ data class PeakSample(
     val peakDbm: Float,
     val capturedAtMillis: Long,
     val averageDbm: Float,
+    val estimatedRsrpDbm: Float? = null,
 ) {
-    fun chartDbm(averagePower: Boolean): Float = if (averagePower) averageDbm else peakDbm
+    fun chartDbm(metric: SurveyMetric): Float? = when (metric) {
+        SurveyMetric.PEAK -> peakDbm
+        SurveyMetric.AVERAGE -> averageDbm
+        SurveyMetric.ESTIMATED_RSRP -> estimatedRsrpDbm
+    }
 }
 
 object PeakHistory {

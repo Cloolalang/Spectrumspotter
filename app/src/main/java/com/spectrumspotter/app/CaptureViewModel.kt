@@ -15,6 +15,8 @@ import com.spectrumspotter.app.protocol.CellularSurvey
 import com.spectrumspotter.app.protocol.ChannelPlan
 import com.spectrumspotter.app.protocol.ChannelTune
 import com.spectrumspotter.app.protocol.DeviceIdentity
+import com.spectrumspotter.app.protocol.LteRsrp
+import com.spectrumspotter.app.protocol.SurveyMetric
 import com.spectrumspotter.app.protocol.DonorCapture
 import com.spectrumspotter.app.protocol.DonorFlatness
 import com.spectrumspotter.app.protocol.DonorSlot
@@ -66,7 +68,7 @@ data class CaptureUiState(
     val channels: List<SurveyChannel> = CellularSurvey.defaultChannels(),
     val peakHistory: List<PeakSample> = emptyList(),
     val scanSecondsText: String = ScanTiming.BASELINE_TEXT,
-    val chartAveragePower: Boolean = false,
+    val surveyMetric: SurveyMetric = SurveyMetric.PEAK,
     val chartByOperator: Boolean = false,
     val page: AppPage = AppPage.SURVEY,
     val donorChannelId: String? = null,
@@ -92,7 +94,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             usbHostSupported = application.packageManager.hasSystemFeature("android.hardware.usb.host"),
             channels = loadSurveyChannels(),
             scanSecondsText = loadScanSeconds(),
-            chartAveragePower = prefs.getBoolean("chart_average_power", false),
+            surveyMetric = loadSurveyMetric(),
             chartByOperator = prefs.getBoolean("chart_by_operator", false),
             donorDwellText = loadDonorDwell(),
         ),
@@ -294,9 +296,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(chartByOperator = byOperator) }
     }
 
-    fun updateChartAveragePower(averagePower: Boolean) {
-        prefs.edit().putBoolean("chart_average_power", averagePower).apply()
-        _state.update { it.copy(chartAveragePower = averagePower) }
+    fun updateSurveyMetric(metric: SurveyMetric) {
+        prefs.edit().putString("survey_metric", metric.name).apply()
+        _state.update { it.copy(surveyMetric = metric) }
     }
 
     fun updateScanSeconds(value: String) {
@@ -543,11 +545,18 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             val peakIndex = sweep.peakIndex()
             val peakDbm = sweep.amplitudesDbm[peakIndex]
             val averageDbm = sweep.averagePowerDbm()
+            val rbwKhz = _state.value.config?.rbwKhz
+            val estimatedRsrpDbm = if (rbwKhz == null) {
+                null
+            } else {
+                LteRsrp.estimatedDbm(averageDbm, tune.spanMhz, rbwKhz)
+            }
             updateChannel(id) {
                 it.copy(
                     peakMhz = sweep.frequencyMhz(peakIndex),
                     peakDbm = peakDbm,
                     averageDbm = averageDbm,
+                    estimatedRsrpDbm = estimatedRsrpDbm,
                     measurementError = null,
                 )
             }
@@ -555,7 +564,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 state.copy(
                     peakHistory = PeakHistory.append(
                         state.peakHistory,
-                        PeakSample(id, peakDbm, System.currentTimeMillis(), averageDbm),
+                        PeakSample(id, peakDbm, System.currentTimeMillis(), averageDbm, estimatedRsrpDbm),
                     ),
                 )
             }
@@ -974,6 +983,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private fun loadDonorDwell(): String {
         val saved = prefs.getString("donor_dwell", DonorFlatness.DEFAULT_DWELL_TEXT) ?: DonorFlatness.DEFAULT_DWELL_TEXT
         return if (DonorFlatness.parseDwell(saved) != null) saved else DonorFlatness.DEFAULT_DWELL_TEXT
+    }
+
+    private fun loadSurveyMetric(): SurveyMetric {
+        val saved = prefs.getString("survey_metric", null)
+        if (saved != null) {
+            return SurveyMetric.entries.firstOrNull { it.name == saved } ?: SurveyMetric.PEAK
+        }
+        return if (prefs.getBoolean("chart_average_power", false)) SurveyMetric.AVERAGE else SurveyMetric.PEAK
     }
 
     private fun loadScanSeconds(): String {

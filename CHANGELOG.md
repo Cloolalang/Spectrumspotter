@@ -4,6 +4,10 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+### Added
+
+- Cellular Survey can show estimated RSRP on the rolling charts and the channel figures. It is the occupied-carrier RSSI minus the LTE bandwidth adjustment
+
 ## 1.2 - 2026-12-21
 
 Donor antenna test, and the UK downlink channel set used for Cellular Survey.

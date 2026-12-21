@@ -64,6 +64,7 @@ data class SurveyChannel(
     val peakMhz: Double? = null,
     val peakDbm: Float? = null,
     val averageDbm: Float? = null,
+    val estimatedRsrpDbm: Float? = null,
     val measurementError: String? = null,
 ) {
     fun downlinkMhz(): Double? {
