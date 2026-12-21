@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.spectrumspotter.app.protocol.PeakHistory
 import com.spectrumspotter.app.protocol.PeakSample
 import com.spectrumspotter.app.protocol.SurveyMetric
@@ -69,6 +71,13 @@ fun PeakChart(
         history.map { it.channelId }.distinct()
     } else {
         seriesOrder.filter { it in present }
+    }
+    val legendIds = if (seriesOrder.isEmpty()) series else seriesOrder
+    fun legendText(channelId: String): String {
+        val name = labels[channelId] ?: channelId
+        val latest = history.filter { it.channelId == channelId }.maxByOrNull { it.capturedAtMillis }
+        val value = latest?.chartDbm(metric)?.roundToInt()
+        return if (value == null) name else "$name $value"
     }
     fun colorFor(channelId: String): Color {
         colorIndexes[channelId]?.let { return channelColor(it) }
@@ -164,18 +173,19 @@ fun PeakChart(
                 "Start channel scan to plot ${metric.label.lowercase()}.",
                 style = MaterialTheme.typography.bodySmall,
             )
-        } else {
+        }
+        if (legendIds.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                series.forEach { channel ->
+                legendIds.forEach { channel ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Canvas(Modifier.size(10.dp)) {
                             drawCircle(colorFor(channel))
                         }
-                        Text(labels[channel] ?: channel, style = MaterialTheme.typography.bodySmall)
+                        Text(legendText(channel), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                     }
                 }
             }
