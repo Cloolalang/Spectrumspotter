@@ -98,7 +98,7 @@ fun CaptureScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Measurement results", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Peak amplitude for each channel. Nothing is saved unless Record is on.",
+                        "Marker Peak. Range -110 to -30 dBm. Peak amplitude for each channel. Nothing is saved unless Record is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

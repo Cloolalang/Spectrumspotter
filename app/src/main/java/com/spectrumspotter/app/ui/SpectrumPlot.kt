@@ -33,7 +33,7 @@ fun SpectrumPlot(
             .height(280.dp)
             .background(PlotBackground),
     ) {
-        val top = config?.amplitudeTopDbm?.toFloat() ?: -10f
+        val top = config?.amplitudeTopDbm?.toFloat() ?: -30f
         val bottom = config?.amplitudeBottomDbm?.toFloat() ?: -110f
         val span = (top - bottom).takeIf { it != 0f } ?: 100f
 

@@ -73,6 +73,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
 
     private var transport: RfeTransport? = null
     private var scanJob: Job? = null
+    private var measurementRangeRequested = false
 
     fun refreshUsbSupport() {
         val device = UsbSerialTransport.findDevice(usbManager)
@@ -112,6 +113,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         transport = null
         parser.reset()
         recorded.clear()
+        measurementRangeRequested = false
         _state.update {
             it.copy(
                 connected = false,
@@ -356,6 +358,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private fun openTransport(next: RfeTransport, demo: Boolean) {
         disconnect()
         parser.reset()
+        measurementRangeRequested = false
         transport = next
         _state.update {
             it.copy(
@@ -421,12 +424,15 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         val messages = synchronized(parser) { parser.append(bytes) }
         messages.forEach { message ->
             when (message) {
-                is RfeMessage.Config -> _state.update {
-                    it.copy(
-                        config = message.config,
-                        startMhzText = trimMhz(message.config.startMhz),
-                        stopMhzText = trimMhz(message.config.stopMhz),
-                    )
+                is RfeMessage.Config -> {
+                    _state.update {
+                        it.copy(
+                            config = message.config,
+                            startMhzText = trimMhz(message.config.startMhz),
+                            stopMhzText = trimMhz(message.config.stopMhz),
+                        )
+                    }
+                    applyMeasurementRange(message.config)
                 }
                 is RfeMessage.Identity -> _state.update { it.copy(identity = message.identity) }
                 is RfeMessage.SerialNumber -> _state.update { it.copy(serialNumber = message.serial) }
@@ -468,6 +474,19 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.IO) {
             sendNow(command)
         }
+    }
+
+    private fun applyMeasurementRange(config: AnalyzerConfig) {
+        if (measurementRangeRequested || _state.value.scanning) return
+        if (config.amplitudeTopDbm == RfeCommands.MEASUREMENT_TOP_DBM &&
+            config.amplitudeBottomDbm == RfeCommands.MEASUREMENT_BOTTOM_DBM
+        ) {
+            measurementRangeRequested = true
+            return
+        }
+        measurementRangeRequested = true
+        send(RfeCommands.analyzerConfig(config.startMhz, config.stopMhz))
+        send(RfeCommands.requestConfig())
     }
 
     private suspend fun sendNow(command: ByteArray) {

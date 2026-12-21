@@ -14,9 +14,9 @@ class RfeProtocolTest {
 
     @Test
     fun analyzerConfigUsesSevenDigitKhzAndFourDigitDbm() {
-        val command = RfeCommands.analyzerConfig(240.0, 960.0, -10, -110)
+        val command = RfeCommands.analyzerConfig(240.0, 960.0)
         val payload = command.copyOfRange(2, command.size).toString(Charsets.US_ASCII)
-        assertEquals("C2-F:0240000,0960000,-010,-110", payload)
+        assertEquals("C2-F:0240000,0960000,-030,-110", payload)
         assertEquals(command.size, command[1].toInt() and 0xFF)
     }
 

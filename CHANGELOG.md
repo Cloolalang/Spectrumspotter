@@ -10,6 +10,7 @@ All notable changes to SpectrumSpotter are recorded here.
 - Channel scan with start and stop controls. The scan tunes each channel, records the peak frequency and level, then repeats
 - Include tick box on each channel in Measurement results, with the peak amplitude for that channel
 - Channel 1 default center 806.00 MHz and span 10 MHz
+- Channel measurements use marker Peak and an amplitude range of -110 to -30 dBm
 - Measurement data is saved only after Record is started
 
 ## 1.0 - 2026-12-21

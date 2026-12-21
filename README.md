@@ -14,7 +14,7 @@ Android Studio project for connecting a phone to a handheld RF Explorer spectrum
 - Set center frequency and span for 10 channels. Channel 1 starts at 806.00 MHz with a 10 MHz span
 - Tick each channel to include or exclude it from channel scan
 - Run channel scan, which measures each included channel in turn and repeats until stopped
-- Show the peak amplitude measured for each channel
+- Show the peak amplitude measured for each channel. Measurements use marker Peak and a range of -110 to -30 dBm
 - Record sweeps and export CSV
 - Run a demo analyzer when no hardware is attached
 

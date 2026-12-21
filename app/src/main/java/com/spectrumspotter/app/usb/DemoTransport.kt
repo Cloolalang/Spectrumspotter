@@ -16,6 +16,8 @@ class DemoTransport : RfeTransport {
     private var stopMhz = 960.0
     private var points = 112
     private var holding = false
+    private var topDbm = RfeCommands.MEASUREMENT_TOP_DBM
+    private var bottomDbm = RfeCommands.MEASUREMENT_BOTTOM_DBM
     private var tick = 0
 
     override fun open(onBytes: (ByteArray) -> Unit, onClosed: (String?) -> Unit) {
@@ -65,6 +67,10 @@ class DemoTransport : RfeTransport {
         if (fields.size < 2) return
         startMhz = fields[0].toInt() / 1000.0
         stopMhz = fields[1].toInt() / 1000.0
+        if (fields.size >= 4) {
+            topDbm = fields[2].toInt()
+            bottomDbm = fields[3].toInt()
+        }
         holding = false
         emitConfig()
     }
@@ -80,9 +86,11 @@ class DemoTransport : RfeTransport {
     private fun emitConfig() {
         val span = (stopMhz - startMhz).coerceAtLeast(0.1)
         val stepHz = ((span * 1_000_000.0) / (points - 1)).toInt()
-        val line = "#C2-F:%07d,%07d,-010,-110,%04d,0,000,%07d,%07d,%07d,00300,+000,000".format(
+        val line = "#C2-F:%07d,%07d,%s,%s,%04d,0,000,%07d,%07d,%07d,00300,+000,000".format(
             (startMhz * 1000).toInt(),
             stepHz,
+            formatDbm(topDbm),
+            formatDbm(bottomDbm),
             points,
             240000,
             960000,
@@ -118,6 +126,9 @@ class DemoTransport : RfeTransport {
         val distance = (freq - center) / width
         return -100.0 + height * exp(-distance * distance)
     }
+
+    private fun formatDbm(value: Int): String =
+        if (value < 0) "-%03d".format(-value) else "%04d".format(value)
 
     private fun emitLine(line: String) {
         sink?.invoke((line + "\r\n").toByteArray(Charsets.US_ASCII))

@@ -15,11 +15,14 @@ object RfeCommands {
 
     fun requestSerial(): ByteArray = encode("Cn")
 
+    const val MEASUREMENT_TOP_DBM = -30
+    const val MEASUREMENT_BOTTOM_DBM = -110
+
     fun analyzerConfig(
         startMhz: Double,
         stopMhz: Double,
-        topDbm: Int = -10,
-        bottomDbm: Int = -110,
+        topDbm: Int = MEASUREMENT_TOP_DBM,
+        bottomDbm: Int = MEASUREMENT_BOTTOM_DBM,
     ): ByteArray {
         val startKhz = (startMhz * 1000.0).toInt()
         val stopKhz = (stopMhz * 1000.0).toInt()
