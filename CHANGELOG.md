@@ -4,17 +4,20 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.2 - 2026-12-21
+
+Donor antenna test, and the UK downlink channel set used for Cellular Survey.
+
 ### Added
 
-- Cellular Survey defaults now include the UK downlink carriers for L2100, L1800, L2600, and L2300, alongside the existing L800 channels
-- Cellular Survey defaults also include Vodafone L900 EARFCN 3501 and VMO2 L900 EARFCN 3725
-- Version number shown at the top of the screen. This build is v1.1
-- Donor antenna test page. Capture A and B on one channel, then compare carrier flatness and level while aiming a repeater donor antenna. Channel scan and the donor capture cannot run together.
+- Cellular Survey defaults for the UK downlink carriers on L800, L900, L1800, L2100, L2300, and L2600, including Vodafone L900 EARFCN 3501 and VMO2 L900 EARFCN 3725
+- Version number shown at the top of the screen
+- Donor antenna test page. Capture A and B on one channel, then compare carrier flatness and level while aiming a repeater donor antenna. Channel scan and the donor capture cannot run together
 
 ### Fixed
 
 - Band and operator chart colours stay with each carrier as scan samples arrive
-- Operator charts colour each band differently, using the same rolling plot as the band charts
+- Operator charts give each band its own colour
 
 ## 1.1 - 2026-12-21
 
