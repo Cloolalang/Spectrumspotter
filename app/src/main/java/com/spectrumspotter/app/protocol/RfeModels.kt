@@ -50,6 +50,15 @@ data class SweepTrace(
         return peak
     }
 
+    fun averagePowerDbm(): Float {
+        if (amplitudesDbm.isEmpty()) return Float.NEGATIVE_INFINITY
+        var milliwatts = 0.0
+        for (dbm in amplitudesDbm) {
+            milliwatts += Math.pow(10.0, dbm / 10.0)
+        }
+        return (10.0 * kotlin.math.log10(milliwatts / amplitudesDbm.size)).toFloat()
+    }
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is SweepTrace) return false

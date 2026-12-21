@@ -50,6 +50,7 @@ fun CaptureScreen(
     onStartChannelScan: () -> Unit,
     onStopChannelScan: () -> Unit,
     onScanSecondsChange: (String) -> Unit,
+    onChartAveragePowerChange: (Boolean) -> Unit,
 ) {
     Scaffold { padding ->
         Column(
@@ -99,7 +100,7 @@ fun CaptureScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Measurement results", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Marker Peak. Range -110 to -30 dBm. Peak amplitude for each channel. Nothing is saved unless Record is on.",
+                        "Range -110 to -30 dBm. Each channel keeps the sweep peak and the average power of all sweep points. Nothing is saved unless Record is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     OutlinedTextField(
@@ -130,12 +131,22 @@ fun CaptureScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    PeakChart(state.peakHistory)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (state.chartAveragePower) {
+                            OutlinedButton(onClick = { onChartAveragePowerChange(false) }) { Text("Peak") }
+                            Button(onClick = { onChartAveragePowerChange(true) }) { Text("Average power") }
+                        } else {
+                            Button(onClick = { onChartAveragePowerChange(false) }) { Text("Peak") }
+                            OutlinedButton(onClick = { onChartAveragePowerChange(true) }) { Text("Average power") }
+                        }
+                    }
+                    PeakChart(state.peakHistory, averagePower = state.chartAveragePower)
                     state.channels.forEach { channel ->
+                        val shown = if (state.chartAveragePower) channel.averageDbm else channel.peakDbm
                         val result = when {
                             !channel.included -> "Excluded"
                             channel.measurementError != null -> channel.measurementError
-                            channel.peakDbm != null -> "%.1f dBm".format(channel.peakDbm)
+                            shown != null -> "%.1f dBm".format(shown)
                             else -> "—"
                         }
                         Row(

@@ -15,6 +15,7 @@ All notable changes to SpectrumSpotter are recorded here.
 - Rolling chart of marker peak amplitude, with now at the right edge
 - Analyzer commands are spaced out, and channel scan waits for a config and a sweep
 - Channel scan baseline of 1.0 second per channel, adjustable when a retune needs more settle time
+- Rolling chart option for average power across all sweep points, alongside peak amplitude
 - On-phone debug logging is suppressed after the USB connection checks
 - Measurement data is saved only after Record is started
 

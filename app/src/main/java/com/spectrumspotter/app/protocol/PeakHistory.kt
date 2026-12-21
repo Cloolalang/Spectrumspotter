@@ -4,7 +4,10 @@ data class PeakSample(
     val channelNumber: Int,
     val peakDbm: Float,
     val capturedAtMillis: Long,
-)
+    val averageDbm: Float,
+) {
+    fun chartDbm(averagePower: Boolean): Float = if (averagePower) averageDbm else peakDbm
+}
 
 object PeakHistory {
     const val WINDOW_MS = 120_000L

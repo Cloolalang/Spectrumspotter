@@ -60,6 +60,7 @@ data class CaptureUiState(
     val channels: List<ScanChannel> = ChannelPlan.defaultChannels(),
     val peakHistory: List<PeakSample> = emptyList(),
     val scanSecondsText: String = ScanTiming.BASELINE_TEXT,
+    val chartAveragePower: Boolean = false,
 )
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
@@ -74,6 +75,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             usbHostSupported = application.packageManager.hasSystemFeature("android.hardware.usb.host"),
             channels = loadChannels(),
             scanSecondsText = loadScanSeconds(),
+            chartAveragePower = prefs.getBoolean("chart_average_power", false),
         ),
     )
     val state: StateFlow<CaptureUiState> = _state
@@ -224,6 +226,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         updateChannel(number) { it.copy(included = included, measurementError = null) }
     }
 
+    fun updateChartAveragePower(averagePower: Boolean) {
+        prefs.edit().putBoolean("chart_average_power", averagePower).apply()
+        _state.update { it.copy(chartAveragePower = averagePower) }
+    }
+
     fun updateScanSeconds(value: String) {
         _state.update { it.copy(scanSecondsText = value) }
         if (ScanTiming.parseSeconds(value) != null) {
@@ -351,10 +358,12 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             }
             val peakIndex = sweep.peakIndex()
             val peakDbm = sweep.amplitudesDbm[peakIndex]
+            val averageDbm = sweep.averagePowerDbm()
             updateChannel(number) {
                 it.copy(
                     peakMhz = sweep.frequencyMhz(peakIndex),
                     peakDbm = peakDbm,
+                    averageDbm = averageDbm,
                     measurementError = null,
                 )
             }
@@ -362,7 +371,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 state.copy(
                     peakHistory = PeakHistory.append(
                         state.peakHistory,
-                        PeakSample(number, peakDbm, System.currentTimeMillis()),
+                        PeakSample(number, peakDbm, System.currentTimeMillis(), averageDbm),
                     ),
                 )
             }

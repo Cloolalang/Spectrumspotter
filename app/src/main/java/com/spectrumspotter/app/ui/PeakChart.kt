@@ -47,14 +47,22 @@ fun channelColor(channelNumber: Int): Color =
 @Composable
 fun PeakChart(
     history: List<PeakSample>,
+    averagePower: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val top = RfeCommands.MEASUREMENT_TOP_DBM.toFloat()
     val bottom = RfeCommands.MEASUREMENT_BOTTOM_DBM.toFloat()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Peak amplitude", style = MaterialTheme.typography.titleSmall)
         Text(
-            "Each scan adds a point. The right edge is now.",
+            if (averagePower) "Average power" else "Peak amplitude",
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            if (averagePower) {
+                "Average power of every sweep point. Each scan adds a point. The right edge is now."
+            } else {
+                "Each scan adds a point. The right edge is now."
+            },
             style = MaterialTheme.typography.bodySmall,
         )
         Canvas(
@@ -100,16 +108,16 @@ fun PeakChart(
                 val color = channelColor(channel)
                 if (ordered.size == 1) {
                     val sample = ordered.first()
-                    drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(sample.peakDbm)))
+                    drawCircle(color, radius = 5f, center = Offset(xFor(sample.capturedAtMillis), yFor(sample.chartDbm(averagePower))))
                 } else {
                     val path = Path()
                     ordered.forEachIndexed { index, sample ->
-                        val point = Offset(xFor(sample.capturedAtMillis), yFor(sample.peakDbm))
+                        val point = Offset(xFor(sample.capturedAtMillis), yFor(sample.chartDbm(averagePower)))
                         if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                     }
                     drawPath(path, color, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
                     val last = ordered.last()
-                    drawCircle(color, radius = 5f, center = Offset(xFor(last.capturedAtMillis), yFor(last.peakDbm)))
+                    drawCircle(color, radius = 5f, center = Offset(xFor(last.capturedAtMillis), yFor(last.chartDbm(averagePower))))
                 }
             }
         }
@@ -119,7 +127,10 @@ fun PeakChart(
             Text("Now", style = MaterialTheme.typography.bodySmall)
         }
         if (history.isEmpty()) {
-            Text("Start channel scan to plot peak amplitude.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (averagePower) "Start channel scan to plot average power." else "Start channel scan to plot peak amplitude.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         } else {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

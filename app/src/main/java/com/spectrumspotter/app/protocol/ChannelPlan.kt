@@ -18,6 +18,7 @@ data class ScanChannel(
     val included: Boolean = true,
     val peakMhz: Double? = null,
     val peakDbm: Float? = null,
+    val averageDbm: Float? = null,
     val measurementError: String? = null,
 )
 

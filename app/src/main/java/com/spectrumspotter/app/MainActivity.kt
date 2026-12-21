@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                     onStartChannelScan = viewModel::startChannelScan,
                     onStopChannelScan = viewModel::stopChannelScan,
                     onScanSecondsChange = viewModel::updateScanSeconds,
+                    onChartAveragePowerChange = viewModel::updateChartAveragePower,
                 )
             }
         }
