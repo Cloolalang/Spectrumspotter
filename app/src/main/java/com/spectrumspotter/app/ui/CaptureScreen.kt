@@ -109,7 +109,21 @@ fun CaptureScreen(
                             channel.peakDbm != null -> "%.1f dBm".format(channel.peakDbm)
                             else -> "—"
                         }
-                        MetaLine("Channel ${channel.number}", result)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = channel.included,
+                                    onCheckedChange = { onChannelIncludedChange(channel.number, it) },
+                                    enabled = !state.scanning,
+                                )
+                                Text("Channel ${channel.number}")
+                            }
+                            Text(result, fontFamily = FontFamily.Monospace)
+                        }
                     }
                 }
             }
@@ -140,17 +154,10 @@ fun CaptureScreen(
                     state.channels.forEach { channel ->
                         val active = state.scanning && state.scanChannel == channel.number
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = channel.included,
-                                    onCheckedChange = { onChannelIncludedChange(channel.number, it) },
-                                    enabled = !state.scanning,
-                                )
-                                Text(
-                                    if (active) "Channel ${channel.number}  scanning" else "Channel ${channel.number}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                            }
+                            Text(
+                                if (active) "Channel ${channel.number}  scanning" else "Channel ${channel.number}",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedTextField(
                                     value = channel.centerMhzText,
