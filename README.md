@@ -51,6 +51,63 @@ The app speaks the published RF Explorer UART API:
 
 USB serial I/O uses [usb-serial-for-android](https://github.com/mik3y/usb-serial-for-android).
 
+## RF Explorer controls and measurements
+
+SpectrumSpotter already connects over USB, reads the analyzer identity, sets the start and stop frequency, holds or resumes sweeps, plots the live trace and a max-hold trace, and exports recorded sweeps to CSV. The lists below are the extra controls and measurements the handheld RF Explorer serial API can support on Standard and PLUS analyzers.
+
+### Controls already in the app
+
+- Connect and disconnect the USB serial link
+- Read the current configuration
+- Set start frequency, stop frequency, and the display amplitude limits used for that span
+- Hold the sweep dump, then resume it
+- Record sweeps and export CSV
+
+### Analyzer controls we could add
+
+- Amplitude top and bottom, so the plot scale can be changed from the phone
+- Center frequency and span, as an easier way to set the same start and stop values
+- Sweep point count, up to 4096 points, or up to 65536 on firmware that supports the large sweep
+- Onboard calculator: normal, max, average, overwrite, and max hold
+- DSP mode: auto, filter, or fast
+- Amplitude offset in dB, for an external attenuator, amplifier, or cable loss
+- Main module or expansion module, when an expansion board is fitted
+- Wi-Fi analyzer mode for 2.4 GHz or 5 GHz, on models that include it
+- Input stage on WSUB1G+ and IoT models: bypass, 30 dB attenuator, or 25 dB LNA
+- LCD on or off
+- LCD screen dump, so the phone can show the analyzer display
+- Reboot or shutdown
+- Tracking mode, when a separate RF Explorer signal generator is also connected
+
+A signal generator is a different instrument. If you have one, the phone could also set a CW frequency and power level, run a frequency sweep or amplitude sweep, step a tracking measurement, and switch RF power on or off. RF power should only be enabled with a load on the generator port.
+
+### Measurements the analyzer can send
+
+- A full sweep: one amplitude for each frequency point, in 0.5 dB steps
+- Start frequency, frequency step, and number of points, which give the frequency of every sample
+- Peak frequency and peak level of the current sweep
+- Display amplitude top and bottom
+- Resolution bandwidth
+- Amplitude offset
+- Active calculator mode and DSP mode
+- Minimum frequency, maximum frequency, and maximum span for the active module
+- Whether the main board or the expansion module is active
+- Current mode, such as spectrum analyzer, Wi-Fi analyzer, or tracking
+- Main model, expansion model, and firmware version
+- Serial number
+
+### Measurements the phone can calculate from those sweeps
+
+- Max hold, min hold, and average across successive sweeps
+- Markers, including the difference in frequency and level between two markers
+- Noise floor across the current span
+- Channel power and occupied bandwidth over a chosen frequency range
+- A waterfall of sweeps over time
+- Sweep time and a timestamp for each recorded sweep
+- CSV rows of sweep index, time, frequency in MHz, and amplitude in dBm
+
+The analyzer reports amplitude in dBm at the RF input. Cable loss, antenna gain, and any external attenuator or amplifier have to be applied with the amplitude offset, or corrected later in the phone.
+
 ## Build from the command line
 
 ```bash
