@@ -25,7 +25,7 @@ Charge-only cables will not work.
 
 1. Open Android Studio.
 2. Choose **File > Open** and select this repository folder.
-3. Let Gradle sync finish. The project uses Android Gradle Plugin 9.5, compile SDK 37.1, and JDK 17 or newer.
+3. Let Gradle sync finish. The project uses Android Gradle Plugin 9.4, compile SDK 37, and JDK 17 or newer.
 4. Connect a phone with USB debugging enabled, or start an emulator for UI and demo-mode checks.
 5. Run the `app` configuration.
 
