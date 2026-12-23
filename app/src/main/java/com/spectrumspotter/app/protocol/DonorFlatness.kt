@@ -30,11 +30,11 @@ object DonorFlatness {
     private const val MEANINGFUL_DB = 0.5f
 
     fun verdict(flatnessDb: Float): String {
-        return if (flatnessDb < RIPPLE_LIMIT_DB) "OK" else "impaired"
+        return if (flatnessDb < RIPPLE_LIMIT_DB) "OK" else "Poor"
     }
 
     fun flatnessText(flatnessDb: Float): String {
-        return "%.1f dB, %s".format(flatnessDb, verdict(flatnessDb))
+        return "%.1f dB".format(flatnessDb)
     }
 
     fun parseDwell(text: String): Double? {
@@ -107,7 +107,7 @@ object DonorFlatness {
         } else {
             " A and B are different channels."
         }
-        return "$flat, and $level. A is ${verdict(a.flatnessDb)}. B is ${verdict(b.flatnessDb)}.$channelNote"
+        return "$flat, and $level.$channelNote"
     }
 
     fun occupiedIndices(size: Int, fraction: Double = SweepTrace.LTE_OCCUPIED_FRACTION): List<Int> {

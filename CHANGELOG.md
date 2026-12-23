@@ -4,6 +4,14 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.4 - 2026-12-23
+
+Donor flatness shows OK or Poor under the A and B figures.
+
+### Changed
+
+- Donor antenna test shows OK or Poor directly under the flatness figure in columns A and B. Ripple below 6 dB is OK. Ripple of 6 dB or more is Poor
+
 ## 1.3 - 2026-12-23
 
 Estimated RSRP, saved CSV and XML files in Downloads/SpectrumSpotter, and OK or impaired donor flatness.

@@ -67,7 +67,7 @@ class DonorFlatnessTest {
         assertEquals(-12f, second.flatnessDb - first.flatnessDb, 0.05f)
         assertEquals(2f, second.levelDbm - first.levelDbm, 0.05f)
         assertEquals(
-            "B is flatter by 12.0 dB, and B is stronger by 2.0 dB. A is impaired. B is OK.",
+            "B is flatter by 12.0 dB, and B is stronger by 2.0 dB.",
             DonorFlatness.comparisonText(first, second),
         )
         assertNotNull(DonorFlatness.deltaDbm(first, second))
@@ -83,13 +83,13 @@ class DonorFlatnessTest {
     }
 
     @Test
-    fun rippleBelowSixDbIsOkAndSixDbOrMoreIsImpaired() {
+    fun rippleBelowSixDbIsOkAndSixDbOrMoreIsPoor() {
         assertEquals("OK", DonorFlatness.verdict(0f))
         assertEquals("OK", DonorFlatness.verdict(5.9f))
-        assertEquals("impaired", DonorFlatness.verdict(6f))
-        assertEquals("impaired", DonorFlatness.verdict(12f))
-        assertEquals("5.9 dB, OK", DonorFlatness.flatnessText(5.9f))
-        assertEquals("6.0 dB, impaired", DonorFlatness.flatnessText(6f))
+        assertEquals("Poor", DonorFlatness.verdict(6f))
+        assertEquals("Poor", DonorFlatness.verdict(12f))
+        assertEquals("5.9 dB", DonorFlatness.flatnessText(5.9f))
+        assertEquals("6.0 dB", DonorFlatness.flatnessText(6f))
     }
 
     @Test

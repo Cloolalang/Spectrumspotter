@@ -90,7 +90,7 @@ fun DonorTestScreen(
             PageSwitch(page = AppPage.DONOR, onShowPage = onShowPage)
             Text("Donor antenna test", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Hold the donor antenna still and capture A. Move the bearing, tilt, or polarization, then capture B. A smaller flatness number is a flatter carrier on this cell. Ripple below 6 dB is OK. Ripple of 6 dB or more is impaired.",
+                "Hold the donor antenna still and capture A. Move the bearing, tilt, or polarization, then capture B. A smaller flatness number is a flatter carrier on this cell. Ripple below 6 dB is OK. Ripple of 6 dB or more is Poor.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
             )
@@ -230,8 +230,7 @@ private fun DonorResultCard(captureA: DonorCapture?, captureB: DonorCapture?) {
                 Text("Capture A to set the reference shape for this antenna position.")
                 return@Column
             }
-            ResultLine("Flatness", captureA?.flatnessDb, captureB?.flatnessDb, "dB")
-            VerdictLine(captureA?.flatnessDb, captureB?.flatnessDb)
+            FlatnessLine(captureA?.flatnessDb, captureB?.flatnessDb)
             ResultLine("Level", captureA?.levelDbm, captureB?.levelDbm, "dBm")
             captureA?.let { Text("A  ${it.channelName}${note(it.label)}  ${it.sweepCount} sweeps", style = MaterialTheme.typography.bodySmall) }
             captureB?.let { Text("B  ${it.channelName}${note(it.label)}  ${it.sweepCount} sweeps", style = MaterialTheme.typography.bodySmall) }
@@ -243,12 +242,22 @@ private fun DonorResultCard(captureA: DonorCapture?, captureB: DonorCapture?) {
 }
 
 @Composable
-private fun VerdictLine(a: Float?, b: Float?) {
+private fun FlatnessLine(a: Float?, b: Float?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Verdict", modifier = Modifier.weight(1.1f))
-        Text(a?.let { DonorFlatness.verdict(it) } ?: "—", fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-        Text(b?.let { DonorFlatness.verdict(it) } ?: "—", fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
-        Text("", modifier = Modifier.weight(1f))
+        Text("Flatness", modifier = Modifier.weight(1.1f))
+        FlatnessCell(a, Modifier.weight(1f))
+        FlatnessCell(b, Modifier.weight(1f))
+        Text(deltaReading(a, b), fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun FlatnessCell(value: Float?, modifier: Modifier) {
+    Column(modifier) {
+        Text(reading(value, "dB"), fontFamily = FontFamily.Monospace)
+        if (value != null) {
+            Text(DonorFlatness.verdict(value), fontFamily = FontFamily.Monospace)
+        }
     }
 }
 
