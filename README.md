@@ -1,6 +1,6 @@
 # SpectrumSpotter
 
-Version 1.6, shown as v1.6 at the top of the app. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.7, shown as v1.7 at the top of the app. See [CHANGELOG.md](CHANGELOG.md).
 
 This project was developed and tested with an RF Explorer Ver 01.34 and a Samsung S23 smartphone.
 

@@ -4,6 +4,14 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.7 - 2026-12-23
+
+Donor test keeps the A and B shape chart and the comparison figures, without the B minus A chart.
+
+### Changed
+
+- Donor antenna test no longer shows the lower B minus A chart. The upper A and B shape chart stays, and the comparison card still shows A, B, and B − A figures
+
 ## 1.6 - 2026-12-23
 
 Cellular Survey charts can show a draggable magenta max-level line.

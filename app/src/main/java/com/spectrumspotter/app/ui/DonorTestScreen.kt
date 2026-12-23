@@ -46,7 +46,6 @@ private val PlotBackground = Color(0xFF101814)
 private val GridColor = Color(0xFF2A3A32)
 private val CaptureAColor = Color(0xFF7CDB8A)
 private val CaptureBColor = Color(0xFFF0C14A)
-private val DeltaColor = Color(0xFF8ECAE6)
 private val OccupiedShade = Color(0x18FFFFFF)
 private val MaskColor = Color(0xCCE8F0EA)
 
@@ -226,11 +225,6 @@ fun DonorTestScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            val delta = if (shownA != null && shownB != null) DonorFlatness.deltaDbm(shownA, shownB) else null
-            if (delta != null && shownA != null) {
-                Text("B minus A", style = MaterialTheme.typography.titleSmall)
-                DonorDeltaPlot(shownA.startMhz, shownA.stepMhz, delta)
-            }
         }
     }
 }
@@ -387,34 +381,4 @@ private fun DonorShapePlot(captureA: DonorCapture?, captureB: DonorCapture?, sho
         }
         Text("-30 to -110 dBm", style = MaterialTheme.typography.bodySmall)
     }
-}
-
-@Composable
-private fun DonorDeltaPlot(startMhz: Double, stepMhz: Double, delta: List<Float>) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(140.dp)
-            .background(PlotBackground),
-    ) {
-        val peak = delta.maxOrNull() ?: 0f
-        val trough = delta.minOrNull() ?: 0f
-        val top = maxOf(peak, 0f) + 1f
-        val bottom = minOf(trough, 0f) - 1f
-        val span = (top - bottom).takeIf { it != 0f } ?: 2f
-        val zeroY = size.height * (top - 0f) / span
-        drawLine(GridColor, Offset(0f, zeroY), Offset(size.width, zeroY), strokeWidth = 1.5f)
-        if (delta.size < 2) return@Canvas
-        val path = Path()
-        delta.forEachIndexed { index, db ->
-            val x = size.width * index / (delta.size - 1).toFloat()
-            val y = size.height * (top - db) / span
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, DeltaColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
-    }
-    Text(
-        "%.3f MHz,  %.3f MHz step. Zero is no change from A.".format(startMhz, stepMhz),
-        style = MaterialTheme.typography.bodySmall,
-    )
 }
