@@ -2,6 +2,9 @@ package com.spectrumspotter.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -29,6 +33,8 @@ import com.spectrumspotter.app.protocol.SurveyMetric
 
 private val ChartBackground = Color(0xFF101814)
 private val ChartGrid = Color(0xFF2A3A32)
+private val ReferenceLineColor = Color(0xFFFF00FF)
+private const val ChartPad = 8f
 private val ChannelColors = listOf(
     Color(0xFF7CDB8A),
     Color(0xFFF0C14A),
@@ -62,6 +68,9 @@ fun PeakChart(
     labels: Map<String, String> = emptyMap(),
     seriesOrder: List<String> = emptyList(),
     colorIndexes: Map<String, Int> = emptyMap(),
+    showReferenceLine: Boolean = false,
+    referenceDbm: Float = -70f,
+    onReferenceDbmChange: (Float) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val top = if (metric == SurveyMetric.ESTIMATED_RSRP) -50f else -30f
@@ -92,12 +101,29 @@ fun PeakChart(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp)
-                .background(ChartBackground),
+                .background(ChartBackground)
+                .pointerInput(showReferenceLine, top, bottom) {
+                    if (!showReferenceLine) return@pointerInput
+                    fun dbmForY(y: Float): Float {
+                        val plotHeight = (size.height - ChartPad * 2f).coerceAtLeast(1f)
+                        val fraction = ((y - ChartPad) / plotHeight).coerceIn(0f, 1f)
+                        return top - fraction * (top - bottom)
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        onReferenceDbmChange(dbmForY(down.position.y))
+                        drag(down.id) { change ->
+                            change.consume()
+                            onReferenceDbmChange(dbmForY(change.position.y))
+                        }
+                    }
+                },
         ) {
-            val leftPad = 8f
-            val rightPad = 8f
-            val topPad = 8f
-            val bottomPad = 8f
+            val leftPad = ChartPad
+            val rightPad = ChartPad
+            val topPad = ChartPad
+            val bottomPad = ChartPad
             val plotWidth = size.width - leftPad - rightPad
             val plotHeight = size.height - topPad - bottomPad
             val span = (top - bottom).takeIf { it != 0f } ?: 80f
@@ -111,6 +137,21 @@ fun PeakChart(
                 drawLine(ChartGrid, Offset(x, topPad), Offset(x, size.height - bottomPad), strokeWidth = 1f)
             }
 
+            fun yFor(dbm: Float): Float {
+                val clamped = dbm.coerceIn(bottom, top)
+                return topPad + plotHeight * (top - clamped) / span
+            }
+
+            if (showReferenceLine) {
+                val y = yFor(referenceDbm)
+                drawLine(
+                    ReferenceLineColor,
+                    Offset(leftPad, y),
+                    Offset(size.width - rightPad, y),
+                    strokeWidth = 3.5f,
+                )
+            }
+
             if (history.isEmpty()) return@Canvas
 
             val now = history.maxOf { it.capturedAtMillis }
@@ -119,11 +160,6 @@ fun PeakChart(
             fun xFor(time: Long): Float {
                 val fraction = ((time - windowStart).toFloat() / PeakHistory.WINDOW_MS).coerceIn(0f, 1f)
                 return leftPad + plotWidth * fraction
-            }
-
-            fun yFor(dbm: Float): Float {
-                val clamped = dbm.coerceIn(bottom, top)
-                return topPad + plotHeight * (top - clamped) / span
             }
 
             history.groupBy { it.channelId }.forEach { (channel, samples) ->
@@ -163,7 +199,13 @@ fun PeakChart(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Earlier", style = MaterialTheme.typography.bodySmall)
             Text(
-                if (metric == SurveyMetric.ESTIMATED_RSRP) "-50 dBm top, -140 dBm bottom" else "-30 dBm top, -110 dBm bottom",
+                if (showReferenceLine) {
+                    "Max %.1f dBm".format(referenceDbm)
+                } else if (metric == SurveyMetric.ESTIMATED_RSRP) {
+                    "-50 dBm top, -140 dBm bottom"
+                } else {
+                    "-30 dBm top, -110 dBm bottom"
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
             Text("Now", style = MaterialTheme.typography.bodySmall)

@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +43,8 @@ import com.spectrumspotter.app.protocol.SurveyMetric
 fun CellularSurveyCharts(
     state: CaptureUiState,
     onChartByOperatorChange: (Boolean) -> Unit,
+    onChartReferenceLineChange: (Boolean) -> Unit,
+    onChartReferenceDbmChange: (Float) -> Unit,
 ) {
     val labels = state.channels.associate { it.id to it.name.ifBlank { it.band.label } }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -55,6 +58,25 @@ fun CellularSurveyCharts(
                     OutlinedButton(onClick = { onChartByOperatorChange(true) }) { Text("Operator charts") }
                 }
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Magenta max-level line")
+                Switch(
+                    checked = state.chartReferenceLine,
+                    onCheckedChange = onChartReferenceLineChange,
+                )
+            }
+            Text(
+                if (state.chartReferenceLine) {
+                    "Drag the magenta line from the top of a chart to the bottom to set the max level. Current max %.1f dBm.".format(state.chartReferenceDbm)
+                } else {
+                    "Turn the magenta line on to set a max level while adjusting an antenna."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
             if (state.chartByOperator) {
                 CellularOperator.entries.forEach { operator ->
                     val operatorChannels = state.channels.filter { it.operator == operator }
@@ -68,6 +90,9 @@ fun CellularSurveyCharts(
                             labels = labels,
                             seriesOrder = ids,
                             colorIndexes = operatorChannels.associate { it.id to it.band.ordinal },
+                            showReferenceLine = state.chartReferenceLine,
+                            referenceDbm = state.chartReferenceDbm,
+                            onReferenceDbmChange = onChartReferenceDbmChange,
                         )
                     }
                 }
@@ -80,6 +105,9 @@ fun CellularSurveyCharts(
                         title = "${band.label}  ${state.surveyMetric.label}",
                         labels = labels,
                         seriesOrder = ids,
+                        showReferenceLine = state.chartReferenceLine,
+                        referenceDbm = state.chartReferenceDbm,
+                        onReferenceDbmChange = onChartReferenceDbmChange,
                     )
                 }
             }

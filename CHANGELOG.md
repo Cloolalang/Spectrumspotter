@@ -4,6 +4,14 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.6 - 2026-12-23
+
+Cellular Survey charts can show a draggable magenta max-level line.
+
+### Added
+
+- Cellular Survey charts have a toggle for a magenta horizontal reference line. When it is on, drag the line from the top of a chart to the bottom to set a max level while adjusting an antenna
+
 ## 1.5 - 2026-12-23
 
 Donor sweep count, continuous B, flatness mask, scan channel settings page, and estimated RSRP below the occupied average power.

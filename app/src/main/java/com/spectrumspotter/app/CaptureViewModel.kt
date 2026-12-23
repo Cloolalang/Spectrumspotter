@@ -72,6 +72,8 @@ data class CaptureUiState(
     val scanSecondsText: String = ScanTiming.BASELINE_TEXT,
     val surveyMetric: SurveyMetric = SurveyMetric.PEAK,
     val chartByOperator: Boolean = false,
+    val chartReferenceLine: Boolean = false,
+    val chartReferenceDbm: Float = -70f,
     val page: AppPage = AppPage.SURVEY,
     val donorChannelId: String? = null,
     val donorLabelText: String = "",
@@ -104,6 +106,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             scanSecondsText = loadScanSeconds(),
             surveyMetric = loadSurveyMetric(),
             chartByOperator = prefs.getBoolean("chart_by_operator", false),
+            chartReferenceLine = prefs.getBoolean("chart_reference_line", false),
+            chartReferenceDbm = prefs.getFloat("chart_reference_dbm", -70f),
             donorDwellText = loadDonorDwell(),
             donorSweepsText = loadDonorSweeps(),
             donorKeepBRunning = prefs.getBoolean("donor_keep_b", false),
@@ -306,6 +310,17 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     fun updateChartByOperator(byOperator: Boolean) {
         prefs.edit().putBoolean("chart_by_operator", byOperator).apply()
         _state.update { it.copy(chartByOperator = byOperator) }
+    }
+
+    fun updateChartReferenceLine(enabled: Boolean) {
+        prefs.edit().putBoolean("chart_reference_line", enabled).apply()
+        _state.update { it.copy(chartReferenceLine = enabled) }
+    }
+
+    fun updateChartReferenceDbm(dbm: Float) {
+        val clamped = dbm.coerceIn(-140f, -30f)
+        prefs.edit().putFloat("chart_reference_dbm", clamped).apply()
+        _state.update { it.copy(chartReferenceDbm = clamped) }
     }
 
     fun updateSurveyMetric(metric: SurveyMetric) {

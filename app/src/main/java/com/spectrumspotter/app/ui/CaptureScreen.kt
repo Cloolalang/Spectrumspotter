@@ -55,6 +55,8 @@ fun CaptureScreen(
     onStopChannelScan: () -> Unit,
     onSurveyMetricChange: (SurveyMetric) -> Unit,
     onChartByOperatorChange: (Boolean) -> Unit,
+    onChartReferenceLineChange: (Boolean) -> Unit,
+    onChartReferenceDbmChange: (Float) -> Unit,
     onShowPage: (AppPage) -> Unit,
     onStopDonor: () -> Unit,
 ) {
@@ -156,7 +158,12 @@ fun CaptureScreen(
                 }
             }
 
-            CellularSurveyCharts(state, onChartByOperatorChange)
+            CellularSurveyCharts(
+                state = state,
+                onChartByOperatorChange = onChartByOperatorChange,
+                onChartReferenceLineChange = onChartReferenceLineChange,
+                onChartReferenceDbmChange = onChartReferenceDbmChange,
+            )
             CellularSurveyResults(state)
 
             SpectrumPlot(state.sweep, state.maxHold, state.config)

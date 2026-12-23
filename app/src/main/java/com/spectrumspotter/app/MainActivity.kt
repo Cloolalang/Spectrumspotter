@@ -129,6 +129,8 @@ class MainActivity : ComponentActivity() {
                         onStopChannelScan = viewModel::stopChannelScan,
                         onSurveyMetricChange = viewModel::updateSurveyMetric,
                         onChartByOperatorChange = viewModel::updateChartByOperator,
+                        onChartReferenceLineChange = viewModel::updateChartReferenceLine,
+                        onChartReferenceDbmChange = viewModel::updateChartReferenceDbm,
                         onShowPage = viewModel::showPage,
                         onStopDonor = viewModel::stopDonorCapture,
                     )
