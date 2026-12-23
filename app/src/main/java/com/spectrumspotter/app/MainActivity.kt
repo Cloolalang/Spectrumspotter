@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.ui.CaptureScreen
 import com.spectrumspotter.app.ui.DonorTestScreen
+import com.spectrumspotter.app.ui.ScanSettingsScreen
 import com.spectrumspotter.app.ui.theme.SpectrumSpotterTheme
 import com.spectrumspotter.app.usb.UsbSerialTransport
 
@@ -76,8 +77,8 @@ class MainActivity : ComponentActivity() {
                     viewModel.refreshSavedFiles()
                 }
 
-                if (state.page == AppPage.DONOR) {
-                    DonorTestScreen(
+                when (state.page) {
+                    AppPage.DONOR -> DonorTestScreen(
                         state = state,
                         onShowPage = viewModel::showPage,
                         onConnectUsb = { requestUsbPermissionThenConnect() },
@@ -86,14 +87,32 @@ class MainActivity : ComponentActivity() {
                         onSelectChannel = viewModel::updateDonorChannel,
                         onLabelChange = viewModel::updateDonorLabel,
                         onDwellChange = viewModel::updateDonorDwell,
+                        onSweepsChange = viewModel::updateDonorSweeps,
+                        onKeepBRunningChange = viewModel::updateDonorKeepBRunning,
+                        onShowFlatnessMaskChange = viewModel::updateDonorShowFlatnessMask,
                         onCapture = viewModel::captureDonor,
                         onStopCapture = viewModel::stopDonorCapture,
                         onStopChannelScan = viewModel::stopChannelScan,
                         onKeepB = viewModel::keepDonorB,
                         onClear = viewModel::clearDonorCaptures,
                     )
-                } else {
-                    CaptureScreen(
+                    AppPage.SETTINGS -> ScanSettingsScreen(
+                        state = state,
+                        onShowPage = viewModel::showPage,
+                        onConnectUsb = { requestUsbPermissionThenConnect() },
+                        onConnectDemo = viewModel::connectDemo,
+                        onDisconnect = viewModel::disconnect,
+                        onChannelNameChange = viewModel::updateChannelName,
+                        onChannelEarfcnChange = viewModel::updateChannelEarfcn,
+                        onChannelOperatorChange = viewModel::updateChannelOperator,
+                        onChannelSpanChange = viewModel::updateChannelSpan,
+                        onChannelIncludedChange = viewModel::updateChannelIncluded,
+                        onAddBand = viewModel::addBand,
+                        onAddEarfcns = viewModel::addEarfcns,
+                        onRemoveChannel = viewModel::removeChannel,
+                        onScanSecondsChange = viewModel::updateScanSeconds,
+                    )
+                    AppPage.SURVEY -> CaptureScreen(
                         state = state,
                         onConnectUsb = { requestUsbPermissionThenConnect() },
                         onConnectDemo = viewModel::connectDemo,
@@ -106,17 +125,8 @@ class MainActivity : ComponentActivity() {
                         onOpenSavedFile = viewModel::openSavedFile,
                         onStartMhzChange = viewModel::updateStartMhz,
                         onStopMhzChange = viewModel::updateStopMhz,
-                        onChannelNameChange = viewModel::updateChannelName,
-                        onChannelEarfcnChange = viewModel::updateChannelEarfcn,
-                        onChannelOperatorChange = viewModel::updateChannelOperator,
-                        onChannelSpanChange = viewModel::updateChannelSpan,
-                        onChannelIncludedChange = viewModel::updateChannelIncluded,
-                        onAddBand = viewModel::addBand,
-                        onAddEarfcns = viewModel::addEarfcns,
-                        onRemoveChannel = viewModel::removeChannel,
                         onStartChannelScan = viewModel::startChannelScan,
                         onStopChannelScan = viewModel::stopChannelScan,
-                        onScanSecondsChange = viewModel::updateScanSeconds,
                         onSurveyMetricChange = viewModel::updateSurveyMetric,
                         onChartByOperatorChange = viewModel::updateChartByOperator,
                         onShowPage = viewModel::showPage,

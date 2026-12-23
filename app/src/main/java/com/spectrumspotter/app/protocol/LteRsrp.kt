@@ -25,12 +25,14 @@ object LteRsrp {
         return match.second
     }
 
-    fun estimatedDbm(meanBinDbm: Float, spanMhz: Double, rbwKhz: Int): Float? {
+    fun bandwidthAdjustmentDb(spanMhz: Double): Float? {
         val blocks = resourceBlocks(spanMhz) ?: return null
-        if (rbwKhz <= 0 || spanMhz <= 0.0) return null
-        val occupiedKhz = spanMhz * SweepTrace.LTE_OCCUPIED_FRACTION * 1_000.0
-        val rssiDbm = meanBinDbm + 10.0 * log10(occupiedKhz / rbwKhz)
-        val resourceElementAdjustment = 10.0 * log10(12.0 * blocks)
-        return (rssiDbm - resourceElementAdjustment).toFloat()
+        return (10.0 * log10(12.0 * blocks)).toFloat()
+    }
+
+    fun estimatedDbm(rssiDbm: Float, spanMhz: Double): Float? {
+        val adjustment = bandwidthAdjustmentDb(spanMhz) ?: return null
+        if (spanMhz <= 0.0) return null
+        return rssiDbm - adjustment
     }
 }

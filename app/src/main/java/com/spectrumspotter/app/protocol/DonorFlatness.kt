@@ -26,6 +26,9 @@ object DonorFlatness {
     const val DEFAULT_DWELL_TEXT = "8"
     const val MIN_DWELL_SECONDS = 2.0
     const val MAX_DWELL_SECONDS = 30.0
+    const val DEFAULT_SWEEP_TEXT = "16"
+    const val MIN_SWEEPS = 1
+    const val MAX_SWEEPS = 200
     const val RIPPLE_LIMIT_DB = 6f
     private const val MEANINGFUL_DB = 0.5f
 
@@ -40,6 +43,12 @@ object DonorFlatness {
     fun parseDwell(text: String): Double? {
         val value = text.trim().toDoubleOrNull() ?: return null
         if (value < MIN_DWELL_SECONDS || value > MAX_DWELL_SECONDS) return null
+        return value
+    }
+
+    fun parseSweepCount(text: String): Int? {
+        val value = text.trim().toIntOrNull() ?: return null
+        if (value < MIN_SWEEPS || value > MAX_SWEEPS) return null
         return value
     }
 

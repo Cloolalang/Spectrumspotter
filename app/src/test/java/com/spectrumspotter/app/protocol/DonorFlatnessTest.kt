@@ -99,6 +99,16 @@ class DonorFlatnessTest {
         assertNull(DonorFlatness.parseDwell("31"))
     }
 
+    @Test
+    fun sweepCountAcceptsTheCaptureRange() {
+        assertEquals(16, DonorFlatness.parseSweepCount("16"))
+        assertEquals(1, DonorFlatness.parseSweepCount("1"))
+        assertEquals(200, DonorFlatness.parseSweepCount("200"))
+        assertNull(DonorFlatness.parseSweepCount("0"))
+        assertNull(DonorFlatness.parseSweepCount("201"))
+        assertNull(DonorFlatness.parseSweepCount("8.5"))
+    }
+
     private fun capture(amplitudes: FloatArray, id: String): DonorCapture =
         DonorFlatness.fromSweeps(
             sweeps = listOf(amplitudes),

@@ -4,6 +4,22 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.5 - 2026-12-23
+
+Donor sweep count, continuous B, flatness mask, scan channel settings page, and estimated RSRP below the occupied average power.
+
+### Added
+
+- Donor antenna test has a sweeps-per-capture control
+- Donor antenna test can keep capture B running. After the last sweep of a pass, the next B sweep starts
+- Donor chart can show a flatness mask: reference lines for the top and sides of an ideal channel shape
+- Scan channel settings have their own page, including channel names, EARFCNs, operators, spans, include ticks, and scan time per channel
+
+### Changed
+
+- Starting a new A or one-shot B capture clears that capture's stored values and writes the new values at the end of the sweep. Continuous B keeps the previous B values on screen until each new pass finishes
+- Estimated RSRP is the occupied-carrier average power, taken as RSSI, minus the LTE bandwidth adjustment. For a 10 MHz carrier that puts RSRP 27.8 dB below the average power
+
 ## 1.4 - 2026-12-23
 
 Donor flatness shows OK or Poor under the A and B figures.

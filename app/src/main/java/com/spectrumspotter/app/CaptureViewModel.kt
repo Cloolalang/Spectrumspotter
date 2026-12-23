@@ -76,6 +76,9 @@ data class CaptureUiState(
     val donorChannelId: String? = null,
     val donorLabelText: String = "",
     val donorDwellText: String = DonorFlatness.DEFAULT_DWELL_TEXT,
+    val donorSweepsText: String = DonorFlatness.DEFAULT_SWEEP_TEXT,
+    val donorKeepBRunning: Boolean = false,
+    val donorShowFlatnessMask: Boolean = false,
     val donorCapturing: DonorSlot? = null,
     val donorLive: DonorCapture? = null,
     val donorA: DonorCapture? = null,
@@ -85,7 +88,7 @@ data class CaptureUiState(
     val openedFilePreview: String? = null,
 )
 
-enum class AppPage { SURVEY, DONOR }
+enum class AppPage { SURVEY, SETTINGS, DONOR }
 
 class CaptureViewModel(application: Application) : AndroidViewModel(application) {
     private val usbManager = application.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -102,6 +105,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             surveyMetric = loadSurveyMetric(),
             chartByOperator = prefs.getBoolean("chart_by_operator", false),
             donorDwellText = loadDonorDwell(),
+            donorSweepsText = loadDonorSweeps(),
+            donorKeepBRunning = prefs.getBoolean("donor_keep_b", false),
+            donorShowFlatnessMask = prefs.getBoolean("donor_flatness_mask", false),
             savedFiles = DownloadsStore.list(application),
         ),
     )
@@ -334,6 +340,23 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun updateDonorSweeps(value: String) {
+        _state.update { it.copy(donorSweepsText = value) }
+        if (DonorFlatness.parseSweepCount(value) != null) {
+            prefs.edit().putString("donor_sweeps", value.trim()).apply()
+        }
+    }
+
+    fun updateDonorKeepBRunning(enabled: Boolean) {
+        prefs.edit().putBoolean("donor_keep_b", enabled).apply()
+        _state.update { it.copy(donorKeepBRunning = enabled) }
+    }
+
+    fun updateDonorShowFlatnessMask(enabled: Boolean) {
+        prefs.edit().putBoolean("donor_flatness_mask", enabled).apply()
+        _state.update { it.copy(donorShowFlatnessMask = enabled) }
+    }
+
     fun captureDonor(slot: DonorSlot) {
         if (_state.value.donorCapturing != null) return
         if (!_state.value.connected) {
@@ -355,6 +378,13 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             }
             return
         }
+        val sweepCount = DonorFlatness.parseSweepCount(_state.value.donorSweepsText)
+        if (sweepCount == null) {
+            _state.update {
+                it.copy(error = "Enter a donor sweep count from ${DonorFlatness.MIN_SWEEPS} to ${DonorFlatness.MAX_SWEEPS}.")
+            }
+            return
+        }
         val channel = selectedDonorChannel()
         if (channel == null) {
             _state.update { it.copy(error = "Add a Cellular Survey channel before the donor antenna test.") }
@@ -367,18 +397,25 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         }
         val tune = channel.tune() ?: return
         val label = _state.value.donorLabelText
+        val continuousB = slot == DonorSlot.B && _state.value.donorKeepBRunning
         _state.update {
             it.copy(
                 donorCapturing = slot,
                 donorChannelId = channel.id,
                 donorLive = null,
+                donorA = if (slot == DonorSlot.A) null else it.donorA,
+                donorB = if (slot == DonorSlot.B && !continuousB) null else it.donorB,
                 error = null,
                 status = "Tuning ${channel.name} for donor capture ${slot.name}.",
             )
         }
         donorJob = viewModelScope.launch {
             try {
-                collectDonorSweeps(slot, channel, tune, dwell, label)
+                do {
+                    val stored = collectDonorSweeps(slot, channel, tune, dwell, sweepCount, label)
+                    if (!stored) break
+                    if (!(slot == DonorSlot.B && _state.value.donorKeepBRunning)) break
+                } while (isActive && _state.value.donorCapturing == slot)
             } finally {
                 if (_state.value.donorCapturing == slot) {
                     _state.update { it.copy(donorCapturing = null, donorLive = null) }
@@ -620,12 +657,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             val peakIndex = sweep.peakIndex()
             val peakDbm = sweep.amplitudesDbm[peakIndex]
             val averageDbm = sweep.averagePowerDbm()
-            val rbwKhz = _state.value.config?.rbwKhz
-            val estimatedRsrpDbm = if (rbwKhz == null) {
-                null
-            } else {
-                LteRsrp.estimatedDbm(averageDbm, tune.spanMhz, rbwKhz)
-            }
+            val estimatedRsrpDbm = LteRsrp.estimatedDbm(averageDbm, tune.spanMhz)
             updateChannel(id) {
                 it.copy(
                     peakMhz = sweep.frequencyMhz(peakIndex),
@@ -958,8 +990,9 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         channel: SurveyChannel,
         tune: ChannelTune,
         dwellSeconds: Double,
+        sweepCount: Int,
         label: String,
-    ) {
+    ): Boolean {
         val tuned = applyTune(tune)
         if (!tuned || _state.value.donorCapturing != slot) {
             _state.update {
@@ -969,13 +1002,17 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     error = "${channel.name} did not return a sweep.",
                 )
             }
-            return
+            return false
         }
         val startedAt = System.currentTimeMillis()
         val deadline = startedAt + (dwellSeconds * 1000.0).toLong()
         val samples = mutableListOf<FloatArray>()
         var lastAt = 0L
-        while (System.currentTimeMillis() < deadline && _state.value.donorCapturing == slot) {
+        while (
+            samples.size < sweepCount &&
+            System.currentTimeMillis() < deadline &&
+            _state.value.donorCapturing == slot
+        ) {
             val sweep = _state.value.sweep
             if (sweep != null && sweep.capturedAtMillis > lastAt && DonorFlatness.sweepMatches(sweep, tune)) {
                 lastAt = sweep.capturedAtMillis
@@ -992,16 +1029,16 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     it.copy(
                         donorLive = live,
                         status = if (live == null) {
-                            "Capturing ${slot.name} on ${channel.name}, ${samples.size} sweeps."
+                            "Capturing ${slot.name} on ${channel.name}, ${samples.size} of $sweepCount sweeps."
                         } else {
-                            "Capturing ${slot.name} on ${channel.name}, ${samples.size} sweeps, flatness ${DonorFlatness.flatnessText(live.flatnessDb)}."
+                            "Capturing ${slot.name} on ${channel.name}, ${samples.size} of $sweepCount sweeps, flatness ${DonorFlatness.flatnessText(live.flatnessDb)}."
                         },
                     )
                 }
             }
             delay(40)
         }
-        if (_state.value.donorCapturing != slot) return
+        if (_state.value.donorCapturing != slot) return false
         val finished = _state.value.sweep
         val capture = if (finished == null) {
             null
@@ -1023,11 +1060,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                     error = "${channel.name} did not return a sweep.",
                 )
             }
-            return
+            return false
         }
         _state.update {
             it.copy(
-                donorCapturing = null,
                 donorLive = null,
                 donorA = if (slot == DonorSlot.A) capture else it.donorA,
                 donorB = if (slot == DonorSlot.B) capture else it.donorB,
@@ -1037,6 +1073,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 error = null,
             )
         }
+        return true
     }
 
     private fun selectedDonorChannel(): SurveyChannel? {
@@ -1061,6 +1098,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private fun loadDonorDwell(): String {
         val saved = prefs.getString("donor_dwell", DonorFlatness.DEFAULT_DWELL_TEXT) ?: DonorFlatness.DEFAULT_DWELL_TEXT
         return if (DonorFlatness.parseDwell(saved) != null) saved else DonorFlatness.DEFAULT_DWELL_TEXT
+    }
+
+    private fun loadDonorSweeps(): String {
+        val saved = prefs.getString("donor_sweeps", DonorFlatness.DEFAULT_SWEEP_TEXT) ?: DonorFlatness.DEFAULT_SWEEP_TEXT
+        return if (DonorFlatness.parseSweepCount(saved) != null) saved else DonorFlatness.DEFAULT_SWEEP_TEXT
     }
 
     private fun loadSurveyMetric(): SurveyMetric {

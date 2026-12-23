@@ -50,7 +50,7 @@ private fun metricCaption(metric: SurveyMetric): String = when (metric) {
     SurveyMetric.AVERAGE ->
         "Average power across the occupied LTE bandwidth, 90% of the channel span. Each scan adds a point. The right edge is now."
     SurveyMetric.ESTIMATED_RSRP ->
-        "Estimated RSRP from the occupied-carrier RSSI minus the LTE bandwidth adjustment. Each scan adds a point. The right edge is now."
+        "Estimated RSRP is the occupied-carrier average power, taken as RSSI, minus the LTE bandwidth adjustment. Each scan adds a point. The right edge is now."
 }
 
 @OptIn(ExperimentalLayoutApi::class)

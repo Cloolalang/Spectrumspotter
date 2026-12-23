@@ -87,6 +87,45 @@ fun CellularSurveyCharts(
     }
 }
 
+@Composable
+fun CellularSurveyResults(state: CaptureUiState) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Channel results", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Change names, EARFCNs, operators, spans, and which channels are scanned on the Scan settings page.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val included = state.channels.filter { it.included }
+            if (included.isEmpty()) {
+                Text("Tick at least one channel on Scan settings before starting a scan.")
+            } else {
+                included.forEach { channel ->
+                    val active = state.scanning && state.scanChannelId == channel.id
+                    val shown = when (state.surveyMetric) {
+                        SurveyMetric.PEAK -> channel.peakDbm
+                        SurveyMetric.AVERAGE -> channel.averageDbm
+                        SurveyMetric.ESTIMATED_RSRP -> channel.estimatedRsrpDbm
+                    }
+                    val result = when {
+                        channel.measurementError != null -> channel.measurementError
+                        shown != null -> "%.1f dBm".format(shown)
+                        state.surveyMetric == SurveyMetric.ESTIMATED_RSRP -> "RSRP —"
+                        else -> "—"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(if (active) "${channel.name}  scanning" else channel.name.ifBlank { channel.band.label })
+                        Text(result, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CellularSurveyBands(

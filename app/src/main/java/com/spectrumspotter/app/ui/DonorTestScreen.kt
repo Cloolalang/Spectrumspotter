@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ private val CaptureAColor = Color(0xFF7CDB8A)
 private val CaptureBColor = Color(0xFFF0C14A)
 private val DeltaColor = Color(0xFF8ECAE6)
 private val OccupiedShade = Color(0x18FFFFFF)
+private val MaskColor = Color(0xCCE8F0EA)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +61,9 @@ fun DonorTestScreen(
     onSelectChannel: (String) -> Unit,
     onLabelChange: (String) -> Unit,
     onDwellChange: (String) -> Unit,
+    onSweepsChange: (String) -> Unit,
+    onKeepBRunningChange: (Boolean) -> Unit,
+    onShowFlatnessMaskChange: (Boolean) -> Unit,
     onCapture: (DonorSlot) -> Unit,
     onStopCapture: () -> Unit,
     onStopChannelScan: () -> Unit,
@@ -67,8 +72,8 @@ fun DonorTestScreen(
 ) {
     val selected = state.channels.firstOrNull { it.id == state.donorChannelId } ?: state.channels.firstOrNull()
     val capturing = state.donorCapturing != null
-    val shownA = if (state.donorCapturing == DonorSlot.A) state.donorLive else state.donorA
-    val shownB = if (state.donorCapturing == DonorSlot.B) state.donorLive else state.donorB
+    val shownA = state.donorA
+    val shownB = state.donorB
     val ready = state.connected && state.config != null && state.sweep != null && !state.scanning && !capturing
     Scaffold { padding ->
         Column(
@@ -113,7 +118,7 @@ fun DonorTestScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Channel", style = MaterialTheme.typography.titleMedium)
                     if (state.channels.isEmpty()) {
-                        Text("Add channels on the Cellular Survey page first.")
+                        Text("Add channels on the Scan settings page first.")
                     } else {
                         state.channels.map { it.band }.distinct().forEach { band ->
                             Text(band.label, style = MaterialTheme.typography.titleSmall)
@@ -147,6 +152,15 @@ fun DonorTestScreen(
                         enabled = !capturing,
                     )
                     OutlinedTextField(
+                        value = state.donorSweepsText,
+                        onValueChange = onSweepsChange,
+                        label = { Text("Sweeps per capture") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !capturing,
+                    )
+                    OutlinedTextField(
                         value = state.donorDwellText,
                         onValueChange = onDwellChange,
                         label = { Text("Dwell, seconds") },
@@ -156,7 +170,27 @@ fun DonorTestScreen(
                         enabled = !capturing,
                     )
                     Text(
-                        "Each capture stays on this channel and averages the sweeps. Flatness is the peak-to-notch range across the central 90% after smoothing.",
+                        "Each capture stays on this channel and averages the chosen number of sweeps. Dwell is the longest a capture may run if those sweeps are slow to arrive. Flatness is the peak-to-notch range across the central 90% after smoothing.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    ToggleRow(
+                        label = "Keep B running",
+                        checked = state.donorKeepBRunning,
+                        enabled = !capturing || state.donorCapturing == DonorSlot.B,
+                        onCheckedChange = onKeepBRunningChange,
+                    )
+                    Text(
+                        "When Keep B running is on, capture B starts the next sweep as soon as the last sweep of a pass is stored. The previous B values stay on screen until the new pass finishes.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    ToggleRow(
+                        label = "Flatness mask",
+                        checked = state.donorShowFlatnessMask,
+                        enabled = true,
+                        onCheckedChange = onShowFlatnessMaskChange,
+                    )
+                    Text(
+                        "The mask draws the top and sides of an ideal channel shape on the chart.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (state.scanning) {
@@ -184,7 +218,7 @@ fun DonorTestScreen(
                 }
             }
             DonorResultCard(state.donorA, state.donorB)
-            DonorShapePlot(shownA, shownB)
+            DonorShapePlot(shownA, shownB, state.donorShowFlatnessMask)
             val axis = shownA ?: shownB
             if (axis != null) {
                 Text(
@@ -205,13 +239,35 @@ fun DonorTestScreen(
 @Composable
 fun PageSwitch(page: AppPage, onShowPage: (AppPage) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (page == AppPage.SURVEY) {
-            Button(onClick = { onShowPage(AppPage.SURVEY) }) { Text("Cellular Survey") }
-            OutlinedButton(onClick = { onShowPage(AppPage.DONOR) }) { Text("Donor test") }
-        } else {
-            OutlinedButton(onClick = { onShowPage(AppPage.SURVEY) }) { Text("Cellular Survey") }
-            Button(onClick = { onShowPage(AppPage.DONOR) }) { Text("Donor test") }
-        }
+        PageButton("Cellular Survey", page == AppPage.SURVEY) { onShowPage(AppPage.SURVEY) }
+        PageButton("Scan settings", page == AppPage.SETTINGS) { onShowPage(AppPage.SETTINGS) }
+        PageButton("Donor test", page == AppPage.DONOR) { onShowPage(AppPage.DONOR) }
+    }
+}
+
+@Composable
+private fun PageButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    if (selected) {
+        Button(onClick = onClick) { Text(label) }
+    } else {
+        OutlinedButton(onClick = onClick) { Text(label) }
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
     }
 }
 
@@ -278,7 +334,7 @@ private fun deltaReading(a: Float?, b: Float?): String = if (a == null || b == n
 private fun note(label: String): String = if (label.isBlank()) "" else "  $label"
 
 @Composable
-private fun DonorShapePlot(captureA: DonorCapture?, captureB: DonorCapture?) {
+private fun DonorShapePlot(captureA: DonorCapture?, captureB: DonorCapture?, showMask: Boolean) {
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -288,14 +344,26 @@ private fun DonorShapePlot(captureA: DonorCapture?, captureB: DonorCapture?) {
         val top = -30f
         val bottom = -110f
         val span = top - bottom
+        val occupiedStart = size.width * 0.05f
+        val occupiedEnd = size.width * 0.95f
         drawRect(
             OccupiedShade,
-            topLeft = Offset(size.width * 0.05f, 0f),
+            topLeft = Offset(occupiedStart, 0f),
             size = Size(size.width * 0.9f, size.height),
         )
         for (i in 0..4) {
             val y = size.height * i / 4f
             drawLine(GridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+        }
+        fun yFor(dbm: Float): Float = size.height * (top - dbm.coerceIn(bottom, top)) / span
+        if (showMask) {
+            val maskSource = captureA ?: captureB
+            if (maskSource != null) {
+                val maskY = yFor(maskSource.levelDbm)
+                drawLine(MaskColor, Offset(occupiedStart, maskY), Offset(occupiedEnd, maskY), strokeWidth = 2.5f)
+                drawLine(MaskColor, Offset(occupiedStart, maskY), Offset(occupiedStart, size.height), strokeWidth = 2.5f)
+                drawLine(MaskColor, Offset(occupiedEnd, maskY), Offset(occupiedEnd, size.height), strokeWidth = 2.5f)
+            }
         }
         fun drawCapture(capture: DonorCapture, color: Color) {
             val values = capture.smoothedDbm
@@ -303,7 +371,7 @@ private fun DonorShapePlot(captureA: DonorCapture?, captureB: DonorCapture?) {
             val path = Path()
             values.forEachIndexed { index, dbm ->
                 val x = size.width * index / (values.size - 1).toFloat()
-                val y = size.height * (top - dbm.coerceIn(bottom, top)) / span
+                val y = yFor(dbm)
                 if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             drawPath(path, color, style = Stroke(width = 3.5f, cap = StrokeCap.Round))
@@ -314,6 +382,9 @@ private fun DonorShapePlot(captureA: DonorCapture?, captureB: DonorCapture?) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("A", color = CaptureAColor)
         Text("B", color = CaptureBColor)
+        if (showMask) {
+            Text("Mask", color = MaskColor)
+        }
         Text("-30 to -110 dBm", style = MaterialTheme.typography.bodySmall)
     }
 }

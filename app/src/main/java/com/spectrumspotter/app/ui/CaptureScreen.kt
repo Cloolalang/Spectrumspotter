@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,8 +33,6 @@ import com.spectrumspotter.app.BuildConfig
 import com.spectrumspotter.app.CaptureUiState
 import com.spectrumspotter.app.capture.DownloadsStore
 import com.spectrumspotter.app.capture.SavedDownload
-import com.spectrumspotter.app.protocol.CellularBand
-import com.spectrumspotter.app.protocol.CellularOperator
 import com.spectrumspotter.app.protocol.CellularSurvey
 import com.spectrumspotter.app.protocol.SurveyMetric
 
@@ -54,17 +51,8 @@ fun CaptureScreen(
     onOpenSavedFile: (SavedDownload) -> Unit,
     onStartMhzChange: (String) -> Unit,
     onStopMhzChange: (String) -> Unit,
-    onChannelNameChange: (String, String) -> Unit,
-    onChannelEarfcnChange: (String, String) -> Unit,
-    onChannelOperatorChange: (String, CellularOperator) -> Unit,
-    onChannelSpanChange: (String, String) -> Unit,
-    onChannelIncludedChange: (String, Boolean) -> Unit,
-    onAddBand: (CellularBand) -> Unit,
-    onAddEarfcns: (CellularBand, String) -> Unit,
-    onRemoveChannel: (String) -> Unit,
     onStartChannelScan: () -> Unit,
     onStopChannelScan: () -> Unit,
-    onScanSecondsChange: (String) -> Unit,
     onSurveyMetricChange: (SurveyMetric) -> Unit,
     onChartByOperatorChange: (Boolean) -> Unit,
     onShowPage: (AppPage) -> Unit,
@@ -127,19 +115,11 @@ fun CaptureScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Measurement results", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Range -110 to -30 dBm. Estimated RSRP is the occupied-carrier RSSI minus the LTE bandwidth adjustment. Nothing is saved unless Record is on.",
+                        "Range -110 to -30 dBm. Estimated RSRP is the occupied-carrier average power, taken as RSSI, minus the LTE bandwidth adjustment. Nothing is saved unless Record is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedTextField(
-                        value = state.scanSecondsText,
-                        onValueChange = onScanSecondsChange,
-                        label = { Text("Scan time per channel, seconds") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                    )
                     Text(
-                        "Baseline 1.0 s per channel, from the PC timing of channels 1 and 2. Increase this when a channel change needs more settle time.",
+                        "Channel names, EARFCNs, operators, spans, include ticks, and scan time are on the Scan settings page.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (state.donorCapturing != null) {
@@ -177,17 +157,7 @@ fun CaptureScreen(
             }
 
             CellularSurveyCharts(state, onChartByOperatorChange)
-            CellularSurveyBands(
-                state = state,
-                onNameChange = onChannelNameChange,
-                onEarfcnChange = onChannelEarfcnChange,
-                onOperatorChange = onChannelOperatorChange,
-                onSpanChange = onChannelSpanChange,
-                onIncludedChange = onChannelIncludedChange,
-                onAddBand = onAddBand,
-                onAddEarfcns = onAddEarfcns,
-                onRemoveChannel = onRemoveChannel,
-            )
+            CellularSurveyResults(state)
 
             SpectrumPlot(state.sweep, state.maxHold, state.config)
 
