@@ -67,7 +67,7 @@ class DonorFlatnessTest {
         assertEquals(-12f, second.flatnessDb - first.flatnessDb, 0.05f)
         assertEquals(2f, second.levelDbm - first.levelDbm, 0.05f)
         assertEquals(
-            "B is flatter by 12.0 dB, and B is stronger by 2.0 dB.",
+            "B is flatter by 12.0 dB, and B is stronger by 2.0 dB. A is impaired. B is OK.",
             DonorFlatness.comparisonText(first, second),
         )
         assertNotNull(DonorFlatness.deltaDbm(first, second))
@@ -80,6 +80,16 @@ class DonorFlatnessTest {
         val second = first.copy(channelId = "other", channelName = "Other")
         assertNull(DonorFlatness.deltaDbm(first, second))
         assertTrue(DonorFlatness.comparisonText(first, second).contains("different channels"))
+    }
+
+    @Test
+    fun rippleBelowSixDbIsOkAndSixDbOrMoreIsImpaired() {
+        assertEquals("OK", DonorFlatness.verdict(0f))
+        assertEquals("OK", DonorFlatness.verdict(5.9f))
+        assertEquals("impaired", DonorFlatness.verdict(6f))
+        assertEquals("impaired", DonorFlatness.verdict(12f))
+        assertEquals("5.9 dB, OK", DonorFlatness.flatnessText(5.9f))
+        assertEquals("6.0 dB, impaired", DonorFlatness.flatnessText(6f))
     }
 
     @Test

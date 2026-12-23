@@ -26,7 +26,16 @@ object DonorFlatness {
     const val DEFAULT_DWELL_TEXT = "8"
     const val MIN_DWELL_SECONDS = 2.0
     const val MAX_DWELL_SECONDS = 30.0
+    const val RIPPLE_LIMIT_DB = 6f
     private const val MEANINGFUL_DB = 0.5f
+
+    fun verdict(flatnessDb: Float): String {
+        return if (flatnessDb < RIPPLE_LIMIT_DB) "OK" else "impaired"
+    }
+
+    fun flatnessText(flatnessDb: Float): String {
+        return "%.1f dB, %s".format(flatnessDb, verdict(flatnessDb))
+    }
 
     fun parseDwell(text: String): Double? {
         val value = text.trim().toDoubleOrNull() ?: return null
@@ -98,7 +107,7 @@ object DonorFlatness {
         } else {
             " A and B are different channels."
         }
-        return "$flat, and $level.$channelNote"
+        return "$flat, and $level. A is ${verdict(a.flatnessDb)}. B is ${verdict(b.flatnessDb)}.$channelNote"
     }
 
     fun occupiedIndices(size: Int, fraction: Double = SweepTrace.LTE_OCCUPIED_FRACTION): List<Int> {
