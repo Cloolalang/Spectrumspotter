@@ -4,6 +4,10 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.3 - 2026-12-23
+
+Estimated RSRP, saved CSV and XML files in Downloads/SpectrumSpotter, and OK or impaired donor flatness.
+
 ### Added
 
 - Cellular Survey can show estimated RSRP on the rolling charts and the channel figures. It is the occupied-carrier RSSI minus the LTE bandwidth adjustment
