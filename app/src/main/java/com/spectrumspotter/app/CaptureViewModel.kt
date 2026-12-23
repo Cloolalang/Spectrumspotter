@@ -3,10 +3,12 @@ package com.spectrumspotter.app
 import android.app.Application
 import android.content.Context
 import android.hardware.usb.UsbManager
-import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.spectrumspotter.app.capture.CsvExporter
+import com.spectrumspotter.app.capture.DownloadsStore
+import com.spectrumspotter.app.capture.SavedDownload
+import com.spectrumspotter.app.capture.XmlExporter
 import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.protocol.AnalyzerConfig
 import com.spectrumspotter.app.protocol.CellularBand
@@ -78,6 +80,9 @@ data class CaptureUiState(
     val donorLive: DonorCapture? = null,
     val donorA: DonorCapture? = null,
     val donorB: DonorCapture? = null,
+    val savedFiles: List<SavedDownload> = emptyList(),
+    val openedFileName: String? = null,
+    val openedFilePreview: String? = null,
 )
 
 enum class AppPage { SURVEY, DONOR }
@@ -97,6 +102,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
             surveyMetric = loadSurveyMetric(),
             chartByOperator = prefs.getBoolean("chart_by_operator", false),
             donorDwellText = loadDonorDwell(),
+            savedFiles = DownloadsStore.list(application),
         ),
     )
     val state: StateFlow<CaptureUiState> = _state
@@ -484,7 +490,60 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         stopChannelScan(updateStatus = true)
     }
 
-    fun exportCsv(uri: Uri) {
+    fun exportCsv() {
+        exportRecording(
+            fileName = CsvExporter.fileName(),
+            mimeType = "text/csv",
+            body = { sweeps -> CsvExporter.toCsv(sweeps) },
+            kind = "CSV",
+        )
+    }
+
+    fun exportXml() {
+        exportRecording(
+            fileName = XmlExporter.fileName(),
+            mimeType = "text/xml",
+            body = { sweeps -> XmlExporter.toXml(sweeps) },
+            kind = "XML",
+        )
+    }
+
+    fun refreshSavedFiles() {
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) {
+                DownloadsStore.list(getApplication())
+            }
+            _state.update { it.copy(savedFiles = files) }
+        }
+    }
+
+    fun openSavedFile(file: SavedDownload) {
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    DownloadsStore.readText(getApplication(), file)
+                }
+                val preview = text.lineSequence().take(12).joinToString("\n")
+                _state.update {
+                    it.copy(
+                        openedFileName = file.name,
+                        openedFilePreview = preview,
+                        status = "Opened ${file.path}.",
+                        error = null,
+                    )
+                }
+            } catch (error: Exception) {
+                _state.update { it.copy(error = error.message ?: "Could not open ${file.path}") }
+            }
+        }
+    }
+
+    private fun exportRecording(
+        fileName: String,
+        mimeType: String,
+        body: (List<SweepTrace>) -> String,
+        kind: String,
+    ) {
         viewModelScope.launch {
             val sweeps = recorded.toList()
             if (sweeps.isEmpty()) {
@@ -492,20 +551,36 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
             try {
-                withContext(Dispatchers.IO) {
-                    getApplication<Application>().contentResolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(CsvExporter.toCsv(sweeps).toByteArray(Charsets.UTF_8))
-                    } ?: error("Could not open the selected file")
+                val saved = withContext(Dispatchers.IO) {
+                    DownloadsStore.save(
+                        getApplication(),
+                        fileName,
+                        mimeType,
+                        body(sweeps).toByteArray(Charsets.UTF_8),
+                    )
                 }
-                _state.update { it.copy(status = "Saved ${sweeps.size} sweep(s) to CSV.", error = null) }
+                val files = withContext(Dispatchers.IO) {
+                    DownloadsStore.list(getApplication())
+                }
+                _state.update {
+                    it.copy(
+                        status = "Saved ${sweeps.size} sweep(s) as $kind to ${saved.path}.",
+                        error = null,
+                        savedFiles = files,
+                    )
+                }
             } catch (error: Exception) {
-                _state.update { it.copy(error = error.message ?: "CSV export failed") }
+                _state.update { it.copy(error = error.message ?: "$kind export failed") }
             }
         }
     }
 
     fun onUsbPermissionDenied() {
         _state.update { it.copy(error = "USB permission was denied.") }
+    }
+
+    fun onStoragePermissionDenied() {
+        _state.update { it.copy(error = "Storage permission was denied. Files are saved in ${DownloadsStore.USER_FACING_PATH}.") }
     }
 
     private fun stopChannelScan(updateStatus: Boolean) {
@@ -916,7 +991,11 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 _state.update {
                     it.copy(
                         donorLive = live,
-                        status = "Capturing ${slot.name} on ${channel.name}, ${samples.size} sweeps.",
+                        status = if (live == null) {
+                            "Capturing ${slot.name} on ${channel.name}, ${samples.size} sweeps."
+                        } else {
+                            "Capturing ${slot.name} on ${channel.name}, ${samples.size} sweeps, flatness ${DonorFlatness.flatnessText(live.flatnessDb)}."
+                        },
                     )
                 }
             }
@@ -952,8 +1031,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 donorLive = null,
                 donorA = if (slot == DonorSlot.A) capture else it.donorA,
                 donorB = if (slot == DonorSlot.B) capture else it.donorB,
-                status = "Capture ${slot.name} stored for ${channel.name}: flatness %.1f dB, level %.1f dBm, ${capture.sweepCount} sweeps.".format(
-                    capture.flatnessDb,
+                status = "Capture ${slot.name} stored for ${channel.name}: flatness ${DonorFlatness.flatnessText(capture.flatnessDb)}, level %.1f dBm, ${capture.sweepCount} sweeps.".format(
                     capture.levelDbm,
                 ),
                 error = null,

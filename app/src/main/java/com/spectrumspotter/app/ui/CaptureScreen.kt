@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.spectrumspotter.app.AppPage
 import com.spectrumspotter.app.BuildConfig
 import com.spectrumspotter.app.CaptureUiState
+import com.spectrumspotter.app.capture.DownloadsStore
+import com.spectrumspotter.app.capture.SavedDownload
 import com.spectrumspotter.app.protocol.CellularBand
 import com.spectrumspotter.app.protocol.CellularOperator
 import com.spectrumspotter.app.protocol.CellularSurvey
@@ -47,7 +49,9 @@ fun CaptureScreen(
     onApplySpan: () -> Unit,
     onToggleHold: () -> Unit,
     onToggleRecording: () -> Unit,
-    onExport: () -> Unit,
+    onExportCsv: () -> Unit,
+    onExportXml: () -> Unit,
+    onOpenSavedFile: (SavedDownload) -> Unit,
     onStartMhzChange: (String) -> Unit,
     onStopMhzChange: (String) -> Unit,
     onChannelNameChange: (String, String) -> Unit,
@@ -226,8 +230,37 @@ fun CaptureScreen(
                         OutlinedButton(onClick = onToggleRecording, enabled = state.connected) {
                             Text(if (state.recording) "Stop record" else "Record")
                         }
-                        Button(onClick = onExport, enabled = state.recordedSweeps > 0) {
+                        Button(onClick = onExportCsv, enabled = state.recordedSweeps > 0) {
                             Text("Export CSV")
+                        }
+                        Button(onClick = onExportXml, enabled = state.recordedSweeps > 0) {
+                            Text("Export XML")
+                        }
+                    }
+                    Text(
+                        "CSV and XML files are saved in ${DownloadsStore.USER_FACING_PATH}.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (state.savedFiles.isEmpty()) {
+                        Text(
+                            "No saved files in ${DownloadsStore.USER_FACING_PATH} yet.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        Text("Saved files", style = MaterialTheme.typography.titleSmall)
+                        state.savedFiles.forEach { file ->
+                            OutlinedButton(
+                                onClick = { onOpenSavedFile(file) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(file.path, fontFamily = FontFamily.Monospace)
+                            }
+                        }
+                    }
+                    state.openedFileName?.let { name ->
+                        Text("Opened $name", style = MaterialTheme.typography.titleSmall)
+                        state.openedFilePreview?.let { preview ->
+                            Text(preview, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

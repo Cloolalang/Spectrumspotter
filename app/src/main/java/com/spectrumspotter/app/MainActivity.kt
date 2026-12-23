@@ -1,23 +1,23 @@
 package com.spectrumspotter.app
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.spectrumspotter.app.capture.CsvExporter
 import com.spectrumspotter.app.debug.DebugLog
 import com.spectrumspotter.app.ui.CaptureScreen
 import com.spectrumspotter.app.ui.DonorTestScreen
@@ -26,6 +26,18 @@ import com.spectrumspotter.app.usb.UsbSerialTransport
 
 class MainActivity : ComponentActivity() {
     private val viewModel: CaptureViewModel by viewModels()
+    private var pendingExport: (() -> Unit)? = null
+
+    private val storagePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            pendingExport?.invoke()
+        } else {
+            viewModel.onStoragePermissionDenied()
+        }
+        pendingExport = null
+    }
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -54,16 +66,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             SpectrumSpotterTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                val exportLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.CreateDocument("text/csv"),
-                ) { uri ->
-                    if (uri != null) viewModel.exportCsv(uri)
-                }
 
                 LaunchedEffect(state.connected) {
                     if (state.connected) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
+                }
+                LaunchedEffect(Unit) {
+                    viewModel.refreshSavedFiles()
                 }
 
                 if (state.page == AppPage.DONOR) {
@@ -91,7 +101,9 @@ class MainActivity : ComponentActivity() {
                         onApplySpan = viewModel::applySpan,
                         onToggleHold = viewModel::toggleHold,
                         onToggleRecording = viewModel::toggleRecording,
-                        onExport = { exportLauncher.launch(CsvExporter.fileName()) },
+                        onExportCsv = { withStoragePermission { viewModel.exportCsv() } },
+                        onExportXml = { withStoragePermission { viewModel.exportXml() } },
+                        onOpenSavedFile = viewModel::openSavedFile,
                         onStartMhzChange = viewModel::updateStartMhz,
                         onStopMhzChange = viewModel::updateStopMhz,
                         onChannelNameChange = viewModel::updateChannelName,
@@ -158,6 +170,17 @@ class MainActivity : ComponentActivity() {
         } else {
             registerReceiver(usbReceiver, filter)
         }
+    }
+
+    private fun withStoragePermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 29 ||
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        ) {
+            action()
+            return
+        }
+        pendingExport = action
+        storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
 
     companion object {

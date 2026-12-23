@@ -90,9 +90,13 @@ fun DonorTestScreen(
             PageSwitch(page = AppPage.DONOR, onShowPage = onShowPage)
             Text("Donor antenna test", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Hold the donor antenna still and capture A. Move the bearing, tilt, or polarization, then capture B. A smaller flatness number is a flatter carrier on this cell.",
+                "Hold the donor antenna still and capture A. Move the bearing, tilt, or polarization, then capture B. A smaller flatness number is a flatter carrier on this cell. Ripple below 6 dB is OK. Ripple of 6 dB or more is impaired.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+            )
+            Text(
+                "Recorded CSV and XML files are saved in Downloads/SpectrumSpotter from the Cellular Survey page.",
+                style = MaterialTheme.typography.bodySmall,
             )
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,8 +175,7 @@ fun DonorTestScreen(
                     }
                     state.donorLive?.let { live ->
                         Text(
-                            "Running ${state.donorCapturing?.name ?: ""}: flatness %.1f dB, level %.1f dBm, ${live.sweepCount} sweeps.".format(
-                                live.flatnessDb,
+                            "Running ${state.donorCapturing?.name ?: ""}: flatness ${DonorFlatness.flatnessText(live.flatnessDb)}, level %.1f dBm, ${live.sweepCount} sweeps.".format(
                                 live.levelDbm,
                             ),
                             fontFamily = FontFamily.Monospace,
@@ -228,6 +231,7 @@ private fun DonorResultCard(captureA: DonorCapture?, captureB: DonorCapture?) {
                 return@Column
             }
             ResultLine("Flatness", captureA?.flatnessDb, captureB?.flatnessDb, "dB")
+            VerdictLine(captureA?.flatnessDb, captureB?.flatnessDb)
             ResultLine("Level", captureA?.levelDbm, captureB?.levelDbm, "dBm")
             captureA?.let { Text("A  ${it.channelName}${note(it.label)}  ${it.sweepCount} sweeps", style = MaterialTheme.typography.bodySmall) }
             captureB?.let { Text("B  ${it.channelName}${note(it.label)}  ${it.sweepCount} sweeps", style = MaterialTheme.typography.bodySmall) }
@@ -235,6 +239,16 @@ private fun DonorResultCard(captureA: DonorCapture?, captureB: DonorCapture?) {
                 Text(DonorFlatness.comparisonText(captureA, captureB), style = MaterialTheme.typography.bodyLarge)
             }
         }
+    }
+}
+
+@Composable
+private fun VerdictLine(a: Float?, b: Float?) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Verdict", modifier = Modifier.weight(1.1f))
+        Text(a?.let { DonorFlatness.verdict(it) } ?: "—", fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+        Text(b?.let { DonorFlatness.verdict(it) } ?: "—", fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+        Text("", modifier = Modifier.weight(1f))
     }
 }
 
