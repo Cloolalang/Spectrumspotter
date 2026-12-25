@@ -1,6 +1,6 @@
 # SpectrumSpotter
 
-Version 1.9, shown as v1.9 at the top of the app. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.10, shown as v1.10 at the top of the app. See [CHANGELOG.md](CHANGELOG.md).
 
 This project was developed and tested with an RF Explorer Ver 01.34 and a Samsung S23 smartphone.
 
@@ -48,7 +48,7 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 1. Plug the RF Explorer into the phone through the OTG cable.
 2. Accept the USB permission prompt.
 3. Tap **Connect USB** and wait until the status says the analyzer is connected. Channel scan stays unavailable until a config and a sweep have arrived.
-4. Watch the live trace, turn **Min hold** or **Max hold** on or off under the plot, change the span, then **Export CSV** or **Export XML**. Both files are saved in `Downloads/SpectrumSpotter`. The same page lists those files and can open one. Max hold starts on and is drawn in amber. Min hold starts off and is drawn in blue. **Clear min hold** and **Clear max hold** each restart only that hold from the next sweep. Each visible hold shows its average in dBm, taken as the linear-power mean of every bin in that hold. The average stays blank while that hold is off, or after a clear until the next sweep arrives. Both holds restart when the start frequency, step, or bin count changes, and they clear on disconnect and when channel scan retunes.
+4. Watch the live trace, turn **Min hold** or **Max hold** on or off under the plot, change the span, then **Export CSV** or **Export XML**. Both files are saved in `Downloads/SpectrumSpotter`. The same page lists those files and can open one. Max hold starts on and is drawn in amber. Min hold starts off and is drawn in blue. **Clear min hold** and **Clear max hold** each restart only that hold from the next sweep. Each visible hold shows its average in dBm, taken as the linear-power mean of every bin in that hold. The average stays blank while that hold is off, or after a clear until the next sweep arrives. **Rolling mean** shows the same linear-power mean for every bin in the latest live sweep, and stays blank when there is no sweep. Both holds restart when the start frequency, step, or bin count changes, and they clear on disconnect and when channel scan retunes.
 5. The active config is **Cellular Survey**. The starting channels are the UK downlink carriers for L800, L900, L2100, L1800, L2600, and L2300. **Scan settings** is a separate page for the channel names, downlink EARFCNs, operators, spans, include ticks, and scan time per channel. **Donor test** is a separate page for aiming a repeater donor antenna on one of those channels. Set the number of sweeps, capture A, move the antenna, then capture B. Keep B running repeats B after each pass and leaves the previous B values on screen until the new pass finishes. The flatness mask draws the top and sides of an ideal channel shape. Starting a new A or one-shot B capture clears that capture's stored values and writes the new values at the end of the sweep. The page shows the two shapes, the flatness of each, the level of each, and the change from A to B. Ripple below 6 dB is OK. Ripple of 6 dB or more is Poor. Columns A and B show that label directly under each flatness figure. Channel scan and a donor capture cannot run at the same time. Each band holds downlink channels entered as a DL EARFCN, or a DL ARFCN for G900 and G1800. The app converts that channel number to MHz. Give each channel a name and an operator: VF, VMO2, EE, or H3G. Tick the channels to scan, up to 10 in each band, then tap **Start channel scan**. The scan measures peak amplitude, average power, and estimated RSRP. Estimated RSRP is the occupied-carrier average power, taken as RSSI, minus the LTE bandwidth adjustment. The rolling charts can be shown by band or by operator. Chart legends use the channel names. A toggle shows a magenta max-level line on the charts. When it is on, drag the line from the top of a chart to the bottom to set the max level while adjusting an antenna. Average power uses the occupied LTE bandwidth, 90% of the channel span. The baseline scan time is 1.0 second per channel. Change **Scan time per channel** on Scan settings when a jump between distant bands needs longer to settle. Tap **Stop channel scan** to end the scan. Measurement data is saved only after **Record** is started.
 
 If you only want to inspect the screens, tap **Demo mode**. Demo traces are simulated and labelled as such.
@@ -76,6 +76,7 @@ SpectrumSpotter already connects over USB, reads the analyzer identity, sets the
 - Hold the sweep dump, then resume it
 - Turn the live min-hold and max-hold traces on or off
 - Clear min hold or max hold, and read each hold's average in dBm
+- Read the rolling mean of the latest live sweep across the whole span, in dBm
 - Record sweeps and export CSV or XML to Downloads/SpectrumSpotter
 
 ### Analyzer controls we could add

@@ -4,6 +4,14 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.10 - 2026-12-25
+
+The live sweep shows a rolling mean level for the current span.
+
+### Added
+
+- Under the live sweep, Rolling mean shows the linear-power mean of every bin in the latest live sweep, converted back to dBm. It updates on each new sweep and stays blank when there is no sweep
+
 ## 1.9 - 2026-12-25
 
 Each live hold can be cleared on its own, and each hold shows its average level.

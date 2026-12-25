@@ -224,6 +224,10 @@ fun CaptureScreen(
                 ),
                 fontFamily = FontFamily.Monospace,
             )
+            Text(
+                rollingMeanLine(state.sweep),
+                fontFamily = FontFamily.Monospace,
+            )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -298,6 +302,15 @@ fun CaptureScreen(
             )
             Spacer(Modifier.width(1.dp))
         }
+    }
+}
+
+private fun rollingMeanLine(sweep: SweepTrace?): String {
+    val mean = TraceHold.averageDbm(sweep?.amplitudesDbm)
+    return if (mean == null) {
+        "Rolling mean  "
+    } else {
+        "Rolling mean  %.1f dBm".format(mean)
     }
 }
 

@@ -150,6 +150,36 @@ class TraceHoldTest {
     }
 
     @Test
+    fun rollingMeanUsesEveryBinOfTheLatestSweep() {
+        val firstAmplitudes = FloatArray(11) { index ->
+            if (index == 0 || index == 10) -30f else -80f
+        }
+        val first = sweep(startMhz = 801.0, stepMhz = 1.0, amplitudes = firstAmplitudes)
+        val firstMean = TraceHold.averageDbm(first.amplitudesDbm)
+        val occupiedAverage = first.averagePowerDbm()
+        var milliwatts = 0.0
+        for (dbm in firstAmplitudes) {
+            milliwatts += Math.pow(10.0, dbm / 10.0)
+        }
+        val expectedFirst = (10.0 * kotlin.math.log10(milliwatts / firstAmplitudes.size)).toFloat()
+        assertNotNull(firstMean)
+        assertEquals(expectedFirst, firstMean!!, 0.01f)
+        assertEquals(-80f, occupiedAverage, 0.05f)
+        assertTrue(firstMean > occupiedAverage + 1f)
+
+        val second = sweep(
+            startMhz = 801.0,
+            stepMhz = 1.0,
+            amplitudes = FloatArray(11) { -90f },
+        )
+        val secondMean = TraceHold.averageDbm(second.amplitudesDbm)
+        assertEquals(-90f, secondMean!!, 0.01f)
+        assertTrue(kotlin.math.abs(secondMean - firstMean) > 1f)
+        assertNull(TraceHold.averageDbm(null))
+        assertNull(TraceHold.averageDbm(FloatArray(0)))
+    }
+
+    @Test
     fun clearedHoldHasNoAverageUntilTheNextSweep() {
         assertNull(TraceHold.averageDbm(null))
         val held = TraceHold.update(
