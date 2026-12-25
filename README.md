@@ -1,6 +1,6 @@
 # SpectrumSpotter
 
-Version 1.7, shown as v1.7 at the top of the app. See [CHANGELOG.md](CHANGELOG.md).
+Version 1.8, shown as v1.8 at the top of the app. See [CHANGELOG.md](CHANGELOG.md).
 
 This project was developed and tested with an RF Explorer Ver 01.34 and a Samsung S23 smartphone.
 
@@ -9,7 +9,7 @@ Android Studio project for connecting a phone to a handheld RF Explorer spectrum
 - Detect the analyzer’s Silicon Labs CP2102 USB serial bridge
 - Request USB permission and open the port at 500000 baud
 - Read model, firmware, serial number, and current span
-- Plot live sweeps and a max-hold trace
+- Plot live sweeps, with Min hold and Max hold controls for the lowest and highest level seen in each bin
 - Change start/stop frequency, hold or resume dumps
 - Set center frequency and span for 10 channels. Channel 1 starts at 806.00 MHz and channel 2 at 816.00 MHz, both with a 10 MHz span
 - Tick each channel to include or exclude it from channel scan
@@ -48,7 +48,7 @@ USB OTG and the real analyzer can only be tested on a physical phone. The emulat
 1. Plug the RF Explorer into the phone through the OTG cable.
 2. Accept the USB permission prompt.
 3. Tap **Connect USB** and wait until the status says the analyzer is connected. Channel scan stays unavailable until a config and a sweep have arrived.
-4. Watch the live trace, change the span, then **Export CSV** or **Export XML**. Both files are saved in `Downloads/SpectrumSpotter`. The same page lists those files and can open one.
+4. Watch the live trace, turn **Min hold** or **Max hold** on or off under the plot, change the span, then **Export CSV** or **Export XML**. Both files are saved in `Downloads/SpectrumSpotter`. The same page lists those files and can open one. Max hold starts on and is drawn in amber. Min hold starts off and is drawn in blue. Both holds restart when the start frequency, step, or bin count changes, and they clear on disconnect and when channel scan retunes.
 5. The active config is **Cellular Survey**. The starting channels are the UK downlink carriers for L800, L900, L2100, L1800, L2600, and L2300. **Scan settings** is a separate page for the channel names, downlink EARFCNs, operators, spans, include ticks, and scan time per channel. **Donor test** is a separate page for aiming a repeater donor antenna on one of those channels. Set the number of sweeps, capture A, move the antenna, then capture B. Keep B running repeats B after each pass and leaves the previous B values on screen until the new pass finishes. The flatness mask draws the top and sides of an ideal channel shape. Starting a new A or one-shot B capture clears that capture's stored values and writes the new values at the end of the sweep. The page shows the two shapes, the flatness of each, the level of each, and the change from A to B. Ripple below 6 dB is OK. Ripple of 6 dB or more is Poor. Columns A and B show that label directly under each flatness figure. Channel scan and a donor capture cannot run at the same time. Each band holds downlink channels entered as a DL EARFCN, or a DL ARFCN for G900 and G1800. The app converts that channel number to MHz. Give each channel a name and an operator: VF, VMO2, EE, or H3G. Tick the channels to scan, up to 10 in each band, then tap **Start channel scan**. The scan measures peak amplitude, average power, and estimated RSRP. Estimated RSRP is the occupied-carrier average power, taken as RSSI, minus the LTE bandwidth adjustment. The rolling charts can be shown by band or by operator. Chart legends use the channel names. A toggle shows a magenta max-level line on the charts. When it is on, drag the line from the top of a chart to the bottom to set the max level while adjusting an antenna. Average power uses the occupied LTE bandwidth, 90% of the channel span. The baseline scan time is 1.0 second per channel. Change **Scan time per channel** on Scan settings when a jump between distant bands needs longer to settle. Tap **Stop channel scan** to end the scan. Measurement data is saved only after **Record** is started.
 
 If you only want to inspect the screens, tap **Demo mode**. Demo traces are simulated and labelled as such.
@@ -66,7 +66,7 @@ USB serial I/O uses [usb-serial-for-android](https://github.com/mik3y/usb-serial
 
 ## RF Explorer controls and measurements
 
-SpectrumSpotter already connects over USB, reads the analyzer identity, sets the start and stop frequency, holds or resumes sweeps, plots the live trace and a max-hold trace, and exports recorded sweeps to CSV or XML in Downloads/SpectrumSpotter. The lists below are the extra controls and measurements the handheld RF Explorer serial API can support on Standard and PLUS analyzers.
+SpectrumSpotter already connects over USB, reads the analyzer identity, sets the start and stop frequency, holds or resumes sweeps, plots the live trace with optional min-hold and max-hold traces, and exports recorded sweeps to CSV or XML in Downloads/SpectrumSpotter. The lists below are the extra controls and measurements the handheld RF Explorer serial API can support on Standard and PLUS analyzers.
 
 ### Controls already in the app
 
@@ -74,6 +74,7 @@ SpectrumSpotter already connects over USB, reads the analyzer identity, sets the
 - Read the current configuration
 - Set start frequency, stop frequency, and the display amplitude limits used for that span
 - Hold the sweep dump, then resume it
+- Turn the live min-hold and max-hold traces on or off
 - Record sweeps and export CSV or XML to Downloads/SpectrumSpotter
 
 ### Analyzer controls we could add

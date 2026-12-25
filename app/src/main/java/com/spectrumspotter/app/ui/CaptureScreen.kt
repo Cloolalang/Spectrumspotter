@@ -45,6 +45,8 @@ fun CaptureScreen(
     onDisconnect: () -> Unit,
     onApplySpan: () -> Unit,
     onToggleHold: () -> Unit,
+    onMinHoldVisibleChange: (Boolean) -> Unit,
+    onMaxHoldVisibleChange: (Boolean) -> Unit,
     onToggleRecording: () -> Unit,
     onExportCsv: () -> Unit,
     onExportXml: () -> Unit,
@@ -166,7 +168,12 @@ fun CaptureScreen(
             )
             CellularSurveyResults(state)
 
-            SpectrumPlot(state.sweep, state.maxHold, state.config)
+            SpectrumPlot(
+                sweep = state.sweep,
+                minHold = state.minHold.takeIf { state.minHoldVisible },
+                maxHold = state.maxHold.takeIf { state.maxHoldVisible },
+                config = state.config,
+            )
 
             val peak = state.sweep?.let { sweep ->
                 val index = sweep.peakIndex()
@@ -174,9 +181,25 @@ fun CaptureScreen(
             } ?: "Waiting for sweep data"
             Text("Peak  $peak", fontFamily = FontFamily.Monospace)
             Text(
-                if (state.recording) "Recording  ${state.recordedSweeps} sweeps" else "Max hold shown in amber",
+                if (state.recording) {
+                    "Recording  ${state.recordedSweeps} sweeps"
+                } else {
+                    holdCaption(state.minHoldVisible, state.maxHoldVisible)
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.minHoldVisible) {
+                    Button(onClick = { onMinHoldVisibleChange(false) }) { Text("Min hold") }
+                } else {
+                    OutlinedButton(onClick = { onMinHoldVisibleChange(true) }) { Text("Min hold") }
+                }
+                if (state.maxHoldVisible) {
+                    Button(onClick = { onMaxHoldVisibleChange(false) }) { Text("Max hold") }
+                } else {
+                    OutlinedButton(onClick = { onMaxHoldVisibleChange(true) }) { Text("Max hold") }
+                }
+            }
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,6 +274,15 @@ fun CaptureScreen(
             )
             Spacer(Modifier.width(1.dp))
         }
+    }
+}
+
+private fun holdCaption(minHoldVisible: Boolean, maxHoldVisible: Boolean): String {
+    return when {
+        minHoldVisible && maxHoldVisible -> "Min hold shown in blue, max hold shown in amber"
+        minHoldVisible -> "Min hold shown in blue"
+        maxHoldVisible -> "Max hold shown in amber"
+        else -> "Min hold and max hold are off"
     }
 }
 

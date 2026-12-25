@@ -18,11 +18,13 @@ import com.spectrumspotter.app.protocol.SweepTrace
 private val PlotBackground = Color(0xFF101814)
 private val GridColor = Color(0xFF2A3A32)
 private val TraceColor = Color(0xFF7CDB8A)
+private val MinHoldColor = Color(0xFF6CB6FF)
 private val MaxHoldColor = Color(0xFFF0C14A)
 
 @Composable
 fun SpectrumPlot(
     sweep: SweepTrace?,
+    minHold: FloatArray?,
     maxHold: FloatArray?,
     config: AnalyzerConfig?,
     modifier: Modifier = Modifier,
@@ -62,6 +64,7 @@ fun SpectrumPlot(
             drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
         }
 
+        minHold?.let { drawTrace(it, MinHoldColor, 2.5f) }
         maxHold?.let { drawTrace(it, MaxHoldColor, 2.5f) }
         sweep?.amplitudesDbm?.let { drawTrace(it, TraceColor, 3.5f) }
     }

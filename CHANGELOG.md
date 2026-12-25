@@ -4,6 +4,15 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.8 - 2026-12-25
+
+Live sweep min hold and max hold can be turned on or off.
+
+### Added
+
+- The live spectrum plot has Min hold and Max hold controls. Max hold stays on by default, matching the amber trace that was always shown. Min hold is off until it is turned on, and is drawn in blue
+- Min hold and max hold restart when the start frequency, frequency step, or bin count changes, so traces from different spans are not mixed. Both holds clear on disconnect and when channel scan retunes
+
 ## 1.7 - 2026-12-23
 
 Donor test keeps the A and B shape chart and the comparison figures, without the B minus A chart.

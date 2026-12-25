@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
                         onDisconnect = viewModel::disconnect,
                         onApplySpan = viewModel::applySpan,
                         onToggleHold = viewModel::toggleHold,
+                        onMinHoldVisibleChange = viewModel::updateMinHoldVisible,
+                        onMaxHoldVisibleChange = viewModel::updateMaxHoldVisible,
                         onToggleRecording = viewModel::toggleRecording,
                         onExportCsv = { withStoragePermission { viewModel.exportCsv() } },
                         onExportXml = { withStoragePermission { viewModel.exportXml() } },

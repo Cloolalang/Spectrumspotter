@@ -29,7 +29,9 @@ import com.spectrumspotter.app.protocol.PeakHistory
 import com.spectrumspotter.app.protocol.PeakSample
 import com.spectrumspotter.app.protocol.SurveyChannel
 import com.spectrumspotter.app.protocol.ScanTiming
+import com.spectrumspotter.app.protocol.HeldTraces
 import com.spectrumspotter.app.protocol.SweepTrace
+import com.spectrumspotter.app.protocol.TraceHold
 import com.spectrumspotter.app.protocol.amplitudeByteToDbm
 import com.spectrumspotter.app.usb.DemoTransport
 import com.spectrumspotter.app.usb.RfeTransport
@@ -63,7 +65,10 @@ data class CaptureUiState(
     val serialNumber: String? = null,
     val config: AnalyzerConfig? = null,
     val sweep: SweepTrace? = null,
+    val minHold: FloatArray? = null,
     val maxHold: FloatArray? = null,
+    val minHoldVisible: Boolean = false,
+    val maxHoldVisible: Boolean = true,
     val recordedSweeps: Int = 0,
     val startMhzText: String = "240",
     val stopMhzText: String = "960",
@@ -123,6 +128,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private var handshakeJob: Job? = null
     private var measurementRangeRequested = false
     private var pendingSweep: ByteArray? = null
+    private var heldTraces: HeldTraces? = null
 
     fun refreshUsbSupport() {
         val device = UsbSerialTransport.findDevice(usbManager)
@@ -175,6 +181,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         recorded.clear()
         measurementRangeRequested = false
         pendingSweep = null
+        clearHeldTraces()
         _state.update {
             it.copy(
                 connected = false,
@@ -190,6 +197,7 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 donorLive = null,
                 recordedSweeps = 0,
                 sweep = null,
+                minHold = null,
                 maxHold = null,
                 status = "Disconnected.",
             )
@@ -230,6 +238,14 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 status = if (holding) "Sweep dump held." else "Live sweeps resumed.",
             )
         }
+    }
+
+    fun updateMinHoldVisible(visible: Boolean) {
+        _state.update { it.copy(minHoldVisible = visible) }
+    }
+
+    fun updateMaxHoldVisible(visible: Boolean) {
+        _state.update { it.copy(maxHoldVisible = visible) }
     }
 
     fun toggleRecording() {
@@ -658,7 +674,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 updateChannel(id) { it.copy(measurementError = "${channel.name} has an invalid downlink channel or span.") }
                 return
             }
-            _state.update { it.copy(maxHold = null) }
+            clearHeldTraces()
+            _state.update { it.copy(minHold = null, maxHold = null) }
             val tuned = applyTune(tune)
             if (!tuned) {
                 updateChannel(id) { it.copy(measurementError = "${channel.name} did not return a sweep.") }
@@ -893,12 +910,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
                 null
             },
         )
-        val previousMax = _state.value.maxHold
-        val maxHold = if (previousMax == null || previousMax.size != amplitudes.size) {
-            amplitudes.copyOf()
-        } else {
-            FloatArray(amplitudes.size) { index -> maxOf(previousMax[index], amplitudes[index]) }
-        }
+        val held = TraceHold.update(heldTraces, sweep)
+        heldTraces = held
         if (_state.value.recording) {
             recorded += sweep
             if (recorded.size > 250) recorded.removeAt(0)
@@ -906,7 +919,8 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _state.update {
             it.copy(
                 sweep = sweep,
-                maxHold = maxHold,
+                minHold = held.minHold,
+                maxHold = held.maxHold,
                 recordedSweeps = recorded.size,
             )
         }
@@ -1094,6 +1108,10 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
     private fun selectedDonorChannel(): SurveyChannel? {
         val channels = _state.value.channels
         return channels.firstOrNull { it.id == _state.value.donorChannelId } ?: channels.firstOrNull()
+    }
+
+    private fun clearHeldTraces() {
+        heldTraces = null
     }
 
     private fun stopDonorCapture(updateStatus: Boolean) {
