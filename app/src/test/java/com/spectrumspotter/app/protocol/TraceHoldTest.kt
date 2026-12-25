@@ -4,6 +4,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TraceHoldTest {
@@ -89,7 +90,7 @@ class TraceHoldTest {
         assertNotNull(cleared)
         assertNull(cleared!!.minHold)
         assertArrayEquals(floatArrayOf(-70f, -80f, -85f), cleared.maxHold!!, 0.01f)
-        assertNull(TraceHold.averageDbm(cleared.minHold, cleared.startMhz, cleared.stepMhz))
+        assertNull(TraceHold.averageDbm(cleared.minHold))
 
         val restarted = TraceHold.update(
             cleared,
@@ -113,7 +114,7 @@ class TraceHoldTest {
         assertNotNull(cleared)
         assertNull(cleared!!.maxHold)
         assertArrayEquals(floatArrayOf(-90f, -95f, -85f), cleared.minHold!!, 0.01f)
-        assertNull(TraceHold.averageDbm(cleared.maxHold, cleared.startMhz, cleared.stepMhz))
+        assertNull(TraceHold.averageDbm(cleared.maxHold))
 
         val restarted = TraceHold.update(
             cleared,
@@ -124,7 +125,7 @@ class TraceHoldTest {
     }
 
     @Test
-    fun holdAverageMatchesTheExistingSpectrumPowerAverage() {
+    fun holdAverageUsesEveryBinInLinearPower() {
         val amplitudes = FloatArray(11) { index ->
             if (index == 0 || index == 10) -30f else -80f
         }
@@ -132,27 +133,33 @@ class TraceHoldTest {
             null,
             sweep(startMhz = 801.0, stepMhz = 1.0, amplitudes = amplitudes),
         )
-        val expected = sweep(startMhz = 801.0, stepMhz = 1.0, amplitudes = amplitudes).averagePowerDbm()
-        val minAverage = TraceHold.averageDbm(held.minHold, held.startMhz, held.stepMhz)
-        val maxAverage = TraceHold.averageDbm(held.maxHold, held.startMhz, held.stepMhz)
+        val occupiedAverage = sweep(startMhz = 801.0, stepMhz = 1.0, amplitudes = amplitudes).averagePowerDbm()
+        var milliwatts = 0.0
+        for (dbm in amplitudes) {
+            milliwatts += Math.pow(10.0, dbm / 10.0)
+        }
+        val expected = (10.0 * kotlin.math.log10(milliwatts / amplitudes.size)).toFloat()
+        val minAverage = TraceHold.averageDbm(held.minHold)
+        val maxAverage = TraceHold.averageDbm(held.maxHold)
         assertNotNull(minAverage)
         assertNotNull(maxAverage)
         assertEquals(expected, minAverage!!, 0.01f)
         assertEquals(expected, maxAverage!!, 0.01f)
-        assertEquals(-80f, minAverage, 0.05f)
+        assertEquals(-80f, occupiedAverage, 0.05f)
+        assertTrue(minAverage > occupiedAverage + 1f)
     }
 
     @Test
     fun clearedHoldHasNoAverageUntilTheNextSweep() {
-        assertNull(TraceHold.averageDbm(null, 800.0, 0.5))
+        assertNull(TraceHold.averageDbm(null))
         val held = TraceHold.update(
             null,
             sweep(startMhz = 811.0, stepMhz = 1.0, amplitudes = FloatArray(11) { -80f }),
         )
-        assertEquals(-80f, TraceHold.averageDbm(held.minHold, held.startMhz, held.stepMhz)!!, 0.01f)
+        assertEquals(-80f, TraceHold.averageDbm(held.minHold)!!, 0.01f)
         val cleared = TraceHold.clearMinHold(held)
-        assertNull(TraceHold.averageDbm(cleared?.minHold, held.startMhz, held.stepMhz))
-        assertEquals(-80f, TraceHold.averageDbm(cleared?.maxHold, held.startMhz, held.stepMhz)!!, 0.01f)
+        assertNull(TraceHold.averageDbm(cleared?.minHold))
+        assertEquals(-80f, TraceHold.averageDbm(cleared?.maxHold)!!, 0.01f)
     }
 
     private fun sweep(startMhz: Double, stepMhz: Double, amplitudes: FloatArray): SweepTrace {

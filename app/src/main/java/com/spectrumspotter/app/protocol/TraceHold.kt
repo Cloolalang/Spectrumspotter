@@ -59,13 +59,13 @@ object TraceHold {
         return keepIfAny(previous?.copy(maxHold = null))
     }
 
-    fun averageDbm(hold: FloatArray?, startMhz: Double, stepMhz: Double): Float? {
+    fun averageDbm(hold: FloatArray?): Float? {
         if (hold == null || hold.isEmpty()) return null
-        return SweepTrace(
-            startMhz = startMhz,
-            stepMhz = stepMhz,
-            amplitudesDbm = hold,
-        ).averagePowerDbm()
+        var milliwatts = 0.0
+        for (dbm in hold) {
+            milliwatts += Math.pow(10.0, dbm / 10.0)
+        }
+        return (10.0 * kotlin.math.log10(milliwatts / hold.size)).toFloat()
     }
 
     private fun nextHold(

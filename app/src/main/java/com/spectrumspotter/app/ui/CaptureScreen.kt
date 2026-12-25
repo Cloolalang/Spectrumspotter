@@ -308,7 +308,7 @@ private fun holdAverageLine(
     sweep: SweepTrace?,
 ): String {
     val average = if (visible && sweep != null) {
-        TraceHold.averageDbm(hold, sweep.startMhz, sweep.stepMhz)
+        TraceHold.averageDbm(hold)
     } else {
         null
     }

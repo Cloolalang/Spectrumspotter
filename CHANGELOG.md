@@ -11,7 +11,7 @@ Each live hold can be cleared on its own, and each hold shows its average level.
 ### Added
 
 - Min hold and Max hold each have a Clear control under the live sweep. Clearing one hold starts that hold again from the next sweep and leaves the other hold as it was
-- The live sweep shows a min-hold average and a max-hold average in dBm. Each figure uses the same occupied-band power average as the rest of the app. If a hold is off, or it has been cleared and the next sweep has not arrived, that average stays blank
+- The live sweep shows a min-hold average and a max-hold average in dBm. Each figure is the linear-power mean of every bin in that hold, converted back to dBm. If a hold is off, or it has been cleared and the next sweep has not arrived, that average stays blank
 
 ### Changed
 
