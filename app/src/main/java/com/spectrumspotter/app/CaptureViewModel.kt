@@ -248,6 +248,16 @@ class CaptureViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(maxHoldVisible = visible) }
     }
 
+    fun clearMinHold() {
+        heldTraces = TraceHold.clearMinHold(heldTraces)
+        _state.update { it.copy(minHold = heldTraces?.minHold) }
+    }
+
+    fun clearMaxHold() {
+        heldTraces = TraceHold.clearMaxHold(heldTraces)
+        _state.update { it.copy(maxHold = heldTraces?.maxHold) }
+    }
+
     fun toggleRecording() {
         val recording = !_state.value.recording
         if (recording) recorded.clear()

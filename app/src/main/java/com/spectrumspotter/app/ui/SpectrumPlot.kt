@@ -20,6 +20,7 @@ private val GridColor = Color(0xFF2A3A32)
 private val TraceColor = Color(0xFF7CDB8A)
 private val MinHoldColor = Color(0xFF6CB6FF)
 private val MaxHoldColor = Color(0xFFF0C14A)
+private const val PLOT_BOTTOM_DBM = -115f
 
 @Composable
 fun SpectrumPlot(
@@ -36,7 +37,7 @@ fun SpectrumPlot(
             .background(PlotBackground),
     ) {
         val top = config?.amplitudeTopDbm?.toFloat() ?: -30f
-        val bottom = config?.amplitudeBottomDbm?.toFloat() ?: -110f
+        val bottom = PLOT_BOTTOM_DBM
         val span = (top - bottom).takeIf { it != 0f } ?: 100f
 
         for (i in 0..4) {

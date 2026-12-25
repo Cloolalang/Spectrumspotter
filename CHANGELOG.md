@@ -4,6 +4,19 @@ All notable changes to SpectrumSpotter are recorded here.
 
 ## Unreleased
 
+## 1.9 - 2026-12-25
+
+Each live hold can be cleared on its own, and each hold shows its average level.
+
+### Added
+
+- Min hold and Max hold each have a Clear control under the live sweep. Clearing one hold starts that hold again from the next sweep and leaves the other hold as it was
+- The live sweep shows a min-hold average and a max-hold average in dBm. Each figure uses the same occupied-band power average as the rest of the app. If a hold is off, or it has been cleared and the next sweep has not arrived, that average stays blank
+
+### Changed
+
+- The live spectrum plot scale now goes down to -115 dBm, so min-hold traces below the previous -110 dBm floor stay visible. The top of that plot stays at the analyzer amplitude top. Donor and Cellular Survey charts keep their own scales
+
 ## 1.8 - 2026-12-25
 
 Live sweep min hold and max hold can be turned on or off.

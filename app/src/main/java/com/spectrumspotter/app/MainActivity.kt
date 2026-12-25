@@ -121,6 +121,8 @@ class MainActivity : ComponentActivity() {
                         onToggleHold = viewModel::toggleHold,
                         onMinHoldVisibleChange = viewModel::updateMinHoldVisible,
                         onMaxHoldVisibleChange = viewModel::updateMaxHoldVisible,
+                        onClearMinHold = viewModel::clearMinHold,
+                        onClearMaxHold = viewModel::clearMaxHold,
                         onToggleRecording = viewModel::toggleRecording,
                         onExportCsv = { withStoragePermission { viewModel.exportCsv() } },
                         onExportXml = { withStoragePermission { viewModel.exportXml() } },

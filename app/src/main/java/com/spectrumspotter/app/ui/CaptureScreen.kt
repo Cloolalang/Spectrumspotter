@@ -35,6 +35,8 @@ import com.spectrumspotter.app.capture.DownloadsStore
 import com.spectrumspotter.app.capture.SavedDownload
 import com.spectrumspotter.app.protocol.CellularSurvey
 import com.spectrumspotter.app.protocol.SurveyMetric
+import com.spectrumspotter.app.protocol.SweepTrace
+import com.spectrumspotter.app.protocol.TraceHold
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -47,6 +49,8 @@ fun CaptureScreen(
     onToggleHold: () -> Unit,
     onMinHoldVisibleChange: (Boolean) -> Unit,
     onMaxHoldVisibleChange: (Boolean) -> Unit,
+    onClearMinHold: () -> Unit,
+    onClearMaxHold: () -> Unit,
     onToggleRecording: () -> Unit,
     onExportCsv: () -> Unit,
     onExportXml: () -> Unit,
@@ -194,12 +198,32 @@ fun CaptureScreen(
                 } else {
                     OutlinedButton(onClick = { onMinHoldVisibleChange(true) }) { Text("Min hold") }
                 }
+                OutlinedButton(onClick = onClearMinHold) { Text("Clear min hold") }
                 if (state.maxHoldVisible) {
                     Button(onClick = { onMaxHoldVisibleChange(false) }) { Text("Max hold") }
                 } else {
                     OutlinedButton(onClick = { onMaxHoldVisibleChange(true) }) { Text("Max hold") }
                 }
+                OutlinedButton(onClick = onClearMaxHold) { Text("Clear max hold") }
             }
+            Text(
+                holdAverageLine(
+                    label = "Min hold average",
+                    visible = state.minHoldVisible,
+                    hold = state.minHold,
+                    sweep = state.sweep,
+                ),
+                fontFamily = FontFamily.Monospace,
+            )
+            Text(
+                holdAverageLine(
+                    label = "Max hold average",
+                    visible = state.maxHoldVisible,
+                    hold = state.maxHold,
+                    sweep = state.sweep,
+                ),
+                fontFamily = FontFamily.Monospace,
+            )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,6 +298,24 @@ fun CaptureScreen(
             )
             Spacer(Modifier.width(1.dp))
         }
+    }
+}
+
+private fun holdAverageLine(
+    label: String,
+    visible: Boolean,
+    hold: FloatArray?,
+    sweep: SweepTrace?,
+): String {
+    val average = if (visible && sweep != null) {
+        TraceHold.averageDbm(hold, sweep.startMhz, sweep.stepMhz)
+    } else {
+        null
+    }
+    return if (average == null) {
+        "$label  "
+    } else {
+        "$label  %.1f dBm".format(average)
     }
 }
 

@@ -3,14 +3,15 @@ package com.spectrumspotter.app.protocol
 data class HeldTraces(
     val startMhz: Double,
     val stepMhz: Double,
-    val minHold: FloatArray,
-    val maxHold: FloatArray,
+    val minHold: FloatArray?,
+    val maxHold: FloatArray?,
 ) {
     fun matches(sweep: SweepTrace): Boolean {
+        val size = sweep.amplitudesDbm.size
         return startMhz == sweep.startMhz &&
             stepMhz == sweep.stepMhz &&
-            minHold.size == sweep.amplitudesDbm.size &&
-            maxHold.size == sweep.amplitudesDbm.size
+            (minHold == null || minHold.size == size) &&
+            (maxHold == null || maxHold.size == size)
     }
 
     override fun equals(other: Any?): Boolean {
@@ -18,15 +19,15 @@ data class HeldTraces(
         if (other !is HeldTraces) return false
         return startMhz == other.startMhz &&
             stepMhz == other.stepMhz &&
-            minHold.contentEquals(other.minHold) &&
-            maxHold.contentEquals(other.maxHold)
+            holdsEqual(minHold, other.minHold) &&
+            holdsEqual(maxHold, other.maxHold)
     }
 
     override fun hashCode(): Int {
         var result = startMhz.hashCode()
         result = 31 * result + stepMhz.hashCode()
-        result = 31 * result + minHold.contentHashCode()
-        result = 31 * result + maxHold.contentHashCode()
+        result = 31 * result + (minHold?.contentHashCode() ?: 0)
+        result = 31 * result + (maxHold?.contentHashCode() ?: 0)
         return result
     }
 }
@@ -45,12 +46,51 @@ object TraceHold {
         return HeldTraces(
             startMhz = previous.startMhz,
             stepMhz = previous.stepMhz,
-            minHold = FloatArray(amplitudes.size) { index ->
-                minOf(previous.minHold[index], amplitudes[index])
-            },
-            maxHold = FloatArray(amplitudes.size) { index ->
-                maxOf(previous.maxHold[index], amplitudes[index])
-            },
+            minHold = nextHold(previous.minHold, amplitudes) { held, current -> minOf(held, current) },
+            maxHold = nextHold(previous.maxHold, amplitudes) { held, current -> maxOf(held, current) },
         )
+    }
+
+    fun clearMinHold(previous: HeldTraces?): HeldTraces? {
+        return keepIfAny(previous?.copy(minHold = null))
+    }
+
+    fun clearMaxHold(previous: HeldTraces?): HeldTraces? {
+        return keepIfAny(previous?.copy(maxHold = null))
+    }
+
+    fun averageDbm(hold: FloatArray?, startMhz: Double, stepMhz: Double): Float? {
+        if (hold == null || hold.isEmpty()) return null
+        return SweepTrace(
+            startMhz = startMhz,
+            stepMhz = stepMhz,
+            amplitudesDbm = hold,
+        ).averagePowerDbm()
+    }
+
+    private fun nextHold(
+        previous: FloatArray?,
+        amplitudes: FloatArray,
+        combine: (Float, Float) -> Float,
+    ): FloatArray {
+        if (previous == null || previous.size != amplitudes.size) {
+            return amplitudes.copyOf()
+        }
+        return FloatArray(amplitudes.size) { index ->
+            combine(previous[index], amplitudes[index])
+        }
+    }
+
+    private fun keepIfAny(held: HeldTraces?): HeldTraces? {
+        if (held == null || (held.minHold == null && held.maxHold == null)) return null
+        return held
+    }
+}
+
+private fun holdsEqual(left: FloatArray?, right: FloatArray?): Boolean {
+    return when {
+        left == null && right == null -> true
+        left == null || right == null -> false
+        else -> left.contentEquals(right)
     }
 }
